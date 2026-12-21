@@ -1,6 +1,17 @@
 [
-  { "id": "elder", "name": "장로 우가", "icon": "🧓", "zone": "hearth", "x": 26, "y": 26, "text": "불이 꺼지지 않게 마을을 도와주게, 젊은이.", "quests": ["first_hunt", "flint_gather", "boar_trouble", "wolf_pack"] },
-  { "id": "monument", "name": "시대의 석상", "icon": "🗿", "zone": "hearth", "x": 30, "y": 26, "text": "재료를 바치면 모두의 시대가 앞으로 나아갑니다.", "monument": true, "quests": ["era_call"] },
-  { "id": "trader", "name": "조개 상인", "icon": "🧑‍🌾", "zone": "hearth", "x": 30, "y": 31, "text": "조개껍데기로 거래하지요.", "shop": [ { "item": "berry", "price": 2 }, { "item": "cooked_meat", "price": 10 }, { "item": "stone_pick", "price": 12 }, { "item": "poultice", "price": 25 } ], "quests": [] },
-  { "id": "smith", "name": "대장장이 칼", "icon": "👨‍🏭", "zone": "hearth", "x": 25, "y": 31, "text": "광석을 가져오면 무기가 되지.", "quests": ["bear_hunt", "ore_run"] }
+  { "id": "merchant", "name": "브론", "title": "잡화상", "model": "npc_merchant",
+    "lines": ["물약은 넉넉히 챙겨 가게. 평원 오크들은 무리 지어 다니거든.", "주운 잡동사니는 내가 사 주지."],
+    "shop": ["hp_potion", "greater_hp_potion", "mp_potion", "escape_scroll"] },
+  { "id": "gatekeeper", "name": "셀린", "title": "게이트키퍼", "model": "npc_gate",
+    "lines": ["어디로 보내 드릴까요? 아데나만 내시면 순식간이에요."],
+    "teleports": [ { "to": "plains", "x": 10, "y": 64, "label": "바람의 평원 입구", "price": 0 },
+                   { "to": "plains", "x": 84, "y": 60, "label": "바람의 평원 오크 언덕", "price": 300 },
+                   { "to": "ruins", "x": 10, "y": 92, "label": "망자의 폐허 입구", "price": 800 } ] },
+  { "id": "guide", "name": "로웬", "title": "안내원", "model": "npc_guide",
+    "lines": ["처음이면 동쪽 문으로 나가 평원의 도적부터 상대하게.", "몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격이야.", "MP 가 바닥나면 X 키로 앉아서 쉬게. 회복이 세 배 빨라진다네.", "레벨 10 이 넘으면 평원 북동쪽 끝의 폐허로 가 보게. 해골 군주가 산다더군."] },
+  { "id": "guard", "name": "경비병", "title": "마을 경비대", "model": "npc_guard",
+    "lines": ["마을 안에서는 몬스터가 들어오지 못한다."] },
+  { "id": "hermit", "name": "늙은 은자", "title": "게이트키퍼", "model": "npc_gate",
+    "lines": ["돌아가고 싶으면 말하게. 공짜로 보내 주지."],
+    "teleports": [ { "to": "town", "x": 32, "y": 35, "label": "하늘바람 마을", "price": 0 } ] }
 ]

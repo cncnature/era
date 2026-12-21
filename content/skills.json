@@ -1,5 +1,13 @@
 [
-  { "id": "power_strike", "name": "강타", "icon": "💥", "lv": 1, "cd": 6, "mult": 2.2, "range": 2.2, "type": "hit" },
-  { "id": "mend", "name": "응급 처치", "icon": "💚", "lv": 3, "cd": 15, "heal": 0.35, "type": "heal" },
-  { "id": "whirl", "name": "회전 타격", "icon": "🌀", "lv": 6, "cd": 10, "mult": 1.2, "radius": 2.6, "type": "aoe" }
+  { "id": "power_strike", "name": "파워 스트라이크", "desc": "힘을 실은 일격.", "lv": 1, "kind": "phys", "power": 30, "mp": 8, "cast": 500, "reuse": 5000, "range": 1.9, "anim": "attack", "fx": "slash_gold", "icon": "⚔", "color": "#c0302a" },
+  { "id": "mortal_blow", "name": "치명타", "desc": "급소를 노린다. 치명타 확률이 크게 오른다.", "lv": 5, "kind": "phys", "power": 55, "mp": 14, "cast": 600, "reuse": 9000, "range": 1.9, "anim": "attack", "fx": "slash_red", "icon": "✦", "color": "#d88a2a" },
+  { "id": "war_cry", "name": "전투의 함성", "desc": "2분 동안 물리 공격력 +20%.", "lv": 7, "kind": "buff", "power": 0, "mp": 20, "cast": 900, "reuse": 60000, "range": 0, "self": true,
+    "buff": { "stat": "pAtk", "mul": 1.2, "dur": 120000, "name": "전투의 함성" }, "anim": "cast", "fx": "buff_red", "icon": "☀", "color": "#d8c02a" },
+  { "id": "whirlwind", "name": "회오리 베기", "desc": "주변 3m 의 적을 모두 벤다.", "lv": 10, "kind": "phys", "power": 40, "mp": 25, "cast": 800, "reuse": 12000, "range": 0, "aoe": 3, "self": true, "anim": "spin", "fx": "whirl", "icon": "🌀", "color": "#8a3ad8" },
+  { "id": "wind_strike", "name": "윈드 스트라이크", "desc": "바람의 칼날을 날린다.", "lv": 1, "kind": "magic", "power": 9, "mp": 9, "cast": 1200, "reuse": 1500, "range": 11, "anim": "shoot", "fx": "bolt_wind", "icon": "🌪", "color": "#3a9ad8" },
+  { "id": "heal", "name": "힐", "desc": "대상(없으면 자신)의 HP 를 회복한다.", "lv": 1, "kind": "heal", "power": 45, "mp": 15, "cast": 1800, "reuse": 3000, "range": 11, "anim": "cast", "fx": "heal", "icon": "✚", "color": "#2aa860" },
+  { "id": "ice_bolt", "name": "아이스 볼트", "desc": "얼음 창을 꽂는다.", "lv": 5, "kind": "magic", "power": 13, "mp": 14, "cast": 1500, "reuse": 4000, "range": 11, "anim": "shoot", "fx": "bolt_ice", "icon": "❄", "color": "#7ad0ff" },
+  { "id": "empower", "name": "엠파워", "desc": "2분 동안 마법 공격력 +25%.", "lv": 7, "kind": "buff", "power": 0, "mp": 22, "cast": 1200, "reuse": 60000, "range": 0, "self": true,
+    "buff": { "stat": "mAtk", "mul": 1.25, "dur": 120000, "name": "엠파워" }, "anim": "cast", "fx": "buff_blue", "icon": "✧", "color": "#5a6ad8" },
+  { "id": "aura_flare", "name": "오라 플레어", "desc": "대상 주변 3m 에 마력 폭발.", "lv": 10, "kind": "magic", "power": 15, "mp": 30, "cast": 2000, "reuse": 8000, "range": 11, "aoe": 3, "anim": "cast", "fx": "flare", "icon": "☄", "color": "#d8582a" }
 ]

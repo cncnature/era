@@ -1,23 +1,32 @@
-# AI 에셋 슬롯 (Magnific / Suno)
-이 환경에서는 Magnific·Suno 연동을 쓸 수 없어, 직접 만든 파일을 아래 경로에 넣으면 클라이언트가 자동으로 우선 사용합니다.
-파일이 없으면 Reldens(MIT) 에셋 → 이모지 순으로 대체됩니다. 생성 도구·날짜·요금제를 이 파일 하단에 기록하세요.
+# Magnific·Suno로 채울 자리
 
-## 이미지 (assets/ai/images/, PNG 투명 배경)
-| 파일 | 크기 | Magnific 프롬프트 |
+파일을 아래 이름 그대로 넣으면 게임이 자동으로 바꿔 씁니다. 없으면 지금처럼 코드로 만든 질감·기본 음악을 씁니다.
+새로고침(F5)만 하면 적용되고, 서버를 다시 켤 필요는 없습니다.
+
+## 질감 이미지 → `assets/ai/textures/` (정사각형 1024×1024 JPG, **이음새 없이 반복되는 타일**)
+Magnific에서 "seamless tileable texture" 옵션이나 문구를 꼭 넣으세요.
+
+| 파일 | 쓰이는 곳 | 프롬프트 예시 |
 |---|---|---|
-| tileset-stone.png | 512x512, 32px 격자 | seamless top-down 2D RPG tileset, stone age: grass, dirt, sand, shallow water, rock, cave floor, hand-painted, flat colors, no text |
-| tileset-bronze.png | 512x512 | same grid, bronze age: packed earth, clay brick wall, stone road, torches |
-| player-sheet.png | 3열×4행 (행: 아래·왼·오른·위, 열: 걷기 3프레임), 예) 96x128 | top-down 2D RPG character walk cycle, prehistoric hunter, fur clothes, 32px per frame, transparent background |
-| monster-<몬스터id>.png (예: monster-hare, boar, wolf, mammoth, bat, cave_bear, saber_cat) | 3열×4행, 0행(정면)만 사용, 프레임 간격 0 | same style, one animal per sheet |
-| ui-frame.png | 256x256 | stone-carved UI panel frame, 9-slice friendly |
+| ground_grass.jpg | 들판 땅 | seamless tileable texture, lush meadow grass with small clover and wildflowers, top-down, photorealistic, even lighting, no shadows |
+| ground_dirt.jpg | 흙길 | seamless tileable texture, dry packed dirt road with small pebbles and wheel ruts, top-down, photorealistic, even lighting |
+| ground_pave.jpg | 마을 광장 | seamless tileable texture, medieval cobblestone plaza, irregular grey granite stones with moss in gaps, top-down, photorealistic |
+| wall_stone.jpg | 건물 1층 벽·성벽 | seamless tileable texture, medieval castle stone wall, rough beige limestone blocks with mortar, front view, photorealistic |
+| wall_plaster.jpg | 건물 2층 벽 | seamless tileable texture, medieval half-timbered wall, cream plaster with dark oak beams, front view |
+| roof_tiles.jpg | 지붕 | seamless tileable texture, old red clay roof tiles, overlapping rows, weathered, front view |
 
-## 음악 (assets/ai/audio/, MP3)
-| 파일 | Suno 프롬프트 |
-|---|---|
-| bgm-hearth.mp3 | instrumental, calm tribal village ambience, frame drum, flute, warm, loopable, 90 bpm |
-| bgm-wilds.mp3 | instrumental, adventurous primal exploration, bone flute, deep drums, 110 bpm |
-| bgm-cavern.mp3 | instrumental, dark echoing cave, low drone, sparse percussion |
-| bgm-era-up.mp3 | instrumental, 8 second triumphant fanfare, horns and drums |
+## 음악·효과음 → `assets/ai/audio/` (MP3)
+| 파일 | 길이 | Suno 프롬프트 예시 |
+|---|---|---|
+| bgm_town.mp3 | 2~3분, 반복 | peaceful medieval fantasy village theme, harp, lute, soft strings, warm and nostalgic, MMORPG town music, instrumental, loopable |
+| bgm_plains.mp3 | 2~3분, 반복 | adventurous open field fantasy theme, orchestral strings, french horn, light percussion, hopeful, MMORPG field music, instrumental |
+| bgm_ruins.mp3 | 2~3분, 반복 | dark ancient ruins ambience, low choir, cello drones, distant drums, ominous, MMORPG dungeon music, instrumental |
+| swing.mp3 | 0.3초 | (효과음) sword swing whoosh |
+| hit.mp3 | 0.3초 | (효과음) sword hitting armor, metallic impact |
+| crit.mp3 | 0.5초 | (효과음) heavy critical strike impact with crunch |
+| cast.mp3 | 1초 | (효과음) magic spell charging shimmer |
+| die.mp3 | 1초 | (효과음) monster death growl |
+| levelup.mp3 | 2초 | (효과음) triumphant level up fanfare chime |
+| pickup.mp3 | 0.3초 | (효과음) coins pickup jingle |
 
-## 생성 기록
-(도구 / 일자 / 요금제 / 파일)
+Suno는 노래 위주라, 효과음은 "sound effect only, no music, no vocals"를 붙이고 앞부분만 잘라 쓰면 됩니다.

@@ -1,67 +1,106 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Era Online</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111;color:#eee;font-family:system-ui,'Malgun Gothic',sans-serif;overflow:hidden;user-select:none}
-canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
-.panel{position:absolute;background:rgba(20,16,10,.92);border:2px solid #7a5c2e;border-radius:8px;padding:10px;font-size:13px}
-.hidden{display:none!important}
-#login{inset:0;display:flex;align-items:center;justify-content:center;background:#1a140c;position:absolute;z-index:20}
-#login .box{width:320px;display:flex;flex-direction:column;gap:8px}
-input,button,select{font:inherit;padding:8px;border-radius:6px;border:1px solid #7a5c2e;background:#2b2216;color:#eee}
-button{cursor:pointer;background:#6b4a1f}button:hover{background:#8a6128}button:disabled{opacity:.4}
-#err{color:#f88;min-height:1.2em;font-size:13px}
-#hud{left:10px;top:10px;width:260px}
-.bar{height:14px;background:#333;border-radius:7px;overflow:hidden;margin:4px 0;position:relative}.bar>i{display:block;height:100%}
-.bar span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:14px;text-shadow:0 0 2px #000}
-#era{left:50%;top:8px;transform:translateX(-50%);text-align:center;min-width:300px}
-#chat{left:10px;bottom:10px;width:380px}#clog{height:130px;overflow:auto;font-size:12px;margin-bottom:6px}
-#clog div{margin:1px 0}.c-sys{color:#ffd966}.c-global{color:#9fd}.c-whisper{color:#f9f}.c-log{color:#aaa}
-#hotbar{left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px}
-.slot{width:48px;height:48px;border:2px solid #7a5c2e;border-radius:6px;background:#2b2216;position:relative;display:flex;align-items:center;justify-content:center;font-size:24px}
-.slot small{position:absolute;right:2px;bottom:0;font-size:11px}.slot .k{position:absolute;left:3px;top:0;font-size:10px;color:#aaa}
-.slot .cd{position:absolute;inset:0;background:rgba(0,0,0,.6);border-radius:4px;font-size:13px;display:flex;align-items:center;justify-content:center}
-#inv{right:10px;top:10px;width:330px}#grid{display:grid;grid-template-columns:repeat(6,48px);gap:4px}
-#side{right:10px;top:10px;width:330px;max-height:80%;overflow:auto}
-#dialog{left:50%;top:80px;transform:translateX(-50%);width:420px;max-height:70%;overflow:auto}
-.row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0}
-h4{margin:6px 0;color:#ffd966}
-#help{right:10px;bottom:10px;font-size:11px;color:#bbb;text-align:right}
-#tip{position:absolute;pointer-events:none;background:#000c;border:1px solid #7a5c2e;padding:4px 6px;font-size:12px;border-radius:4px;z-index:30}
-canvas,#joypad,#tbtns{touch-action:none}
-#joypad{left:18px;bottom:22px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);position:absolute;z-index:10}
-#knob{position:absolute;left:41px;top:41px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.45);pointer-events:none}
-#tbtns{right:10px;bottom:16px;position:absolute;z-index:10;display:grid;grid-template-columns:repeat(4,52px);gap:8px;justify-content:end}
-#tbtns button{width:52px;height:52px;border-radius:50%;font-size:22px;padding:0;background:rgba(107,74,31,.85)}
-.touch #help{display:none}
-.touch #chat{left:auto;right:10px;top:70px;bottom:auto;width:40vw;max-width:280px;padding:6px;background:rgba(20,16,10,.55);pointer-events:none}.touch #clog{height:56px;margin:0}.touch #chat input{display:none}
-.touch #hud{width:190px;padding:6px;font-size:12px}.touch #era{min-width:0;width:44vw;max-width:260px;font-size:12px;padding:6px}
-.touch #inv,.touch #side{right:auto;left:50%;transform:translateX(-50%);top:56px;width:min(96vw,340px);max-height:62vh;overflow:auto}
-.touch #dialog{width:94vw;top:56px}
-@media (max-width:640px){#era{display:none}}
-</style></head><body>
-<canvas id="g"></canvas>
-<div id="login"><div class="box">
-  <h2 style="margin:0;text-align:center">🔥 Era Online</h2>
-  <div style="text-align:center;font-size:12px;color:#bbb">시대가 함께 진화하는 세계</div>
-  <input id="u" placeholder="이름 (한글·영문·숫자 2~12자)" maxlength="12" autocomplete="username">
-  <input id="p" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
-  <button id="bl">접속</button><button id="bn">새 캐릭터 만들기</button><div id="err"></div>
-</div></div>
-<div id="hud" class="panel hidden"></div>
-<div id="era" class="panel hidden"></div>
-<div id="hotbar" class="hidden"></div>
-<div id="chat" class="panel hidden"><div id="clog"></div><input id="ci" placeholder="Enter: 채팅 · /g 전체 · /w 이름 귓속말" maxlength="120" style="width:100%"></div>
-<div id="inv" class="panel hidden"></div>
-<div id="side" class="panel hidden"></div>
-<div id="dialog" class="panel hidden"></div>
-<div id="help" class="hidden">WASD/방향키 이동 · 클릭 대상 · Space 공격 · E 상호작용 · 1~3 기술 · I 가방 · C 제작 · Q 퀘스트 · Enter 채팅</div>
-<div id="tip" class="hidden"></div>
-<div id="joypad" class="hidden"><div id="knob"></div></div>
-<div id="tbtns" class="hidden">
-  <button id="b-s1">💥</button><button id="b-s2">💚</button><button id="b-s3">🌀</button><button id="b-atk">⚔️</button>
-  <button id="b-use">🖐️</button><button id="b-inv">🎒</button><button id="b-craft">🔨</button><button id="b-quest">📜</button>
-  <button id="b-chat">💬</button>
+:root{--gold:#c9a86a;--line:#6b5a3a;--ink:#e8dcc0}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);user-select:none}
+canvas{display:block}
+[hidden]{display:none!important}
+#game{position:fixed;inset:0}
+.win{position:absolute;background:linear-gradient(180deg,rgba(30,25,18,.9),rgba(12,10,8,.92));border:1px solid var(--line);box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px rgba(201,168,106,.22),0 4px 16px rgba(0,0,0,.6);border-radius:3px}
+.ttl{font-size:11px;color:var(--gold);letter-spacing:1px;padding:3px 8px;border-bottom:1px solid #3d3324;background:linear-gradient(90deg,rgba(201,168,106,.18),transparent);display:flex;justify-content:space-between}
+.ttl .x{cursor:pointer;color:#a89878}
+.bar{position:relative;height:13px;margin:4px 8px;background:#120f0b;border:1px solid #2c251a;border-radius:2px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.35);transition:width .15s}
+.bar b{position:absolute;inset:0;font:600 9.5px/13px sans-serif;text-align:center;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+#st{left:12px;top:12px;width:250px}
+#st .nm{display:flex;justify-content:space-between;padding:5px 9px 1px;font-size:13px}#st .nm span{color:var(--gold);font-size:11px}
+#b-cp{--c:linear-gradient(#e6c25a,#a8801e)}#b-hp{--c:linear-gradient(#e0473a,#8c1d16)}#b-mp{--c:linear-gradient(#4a8ce8,#1c4596)}#b-xp{--c:linear-gradient(#b8e86a,#6a9a20);height:9px}#b-xp b{font-size:8px;line-height:9px}#b-tg{--c:linear-gradient(#e0473a,#8c1d16)}
+#buffs{display:flex;gap:3px;flex-wrap:wrap;padding:0 8px 6px;font-size:10px}#buffs span{background:#2a2216;border:1px solid #5a4a30;padding:0 4px;border-radius:2px;color:#ffd08a}
+#tg{left:50%;top:12px;width:270px;transform:translateX(-50%)}
+#tg .nm{padding:5px 9px 0;font-size:13px;display:flex;justify-content:space-between}#tg .nm span{font-size:11px;color:var(--gold)}
+#mmw{right:14px;top:12px;width:176px;height:176px;border-radius:50%;overflow:hidden;border:2px solid #8a7146;box-shadow:0 0 0 3px #1a150e,0 0 18px rgba(0,0,0,.7)}
+#mapn{position:absolute;right:14px;top:194px;width:180px;text-align:center;font-size:12px;color:var(--gold);text-shadow:0 0 3px #000}
+#tools{position:absolute;right:14px;top:214px;width:180px;display:flex;gap:4px;justify-content:center}
+#tools button,.btn{background:linear-gradient(#3a2f20,#1a140c);border:1px solid var(--line);color:var(--ink);font:12px inherit;padding:3px 8px;border-radius:2px;cursor:pointer}
+#tools button:hover,.btn:hover{border-color:var(--gold)}
+#chat{left:12px;bottom:12px;width:400px;height:190px;display:flex;flex-direction:column}
+#log{flex:1;padding:5px 9px;font-size:12px;line-height:1.55;overflow-y:auto;scrollbar-width:thin}
+#log b{color:#fff}.c-sys{color:#ffd36a}.c-dmg{color:#ffb08a}.c-exp{color:#9ef08f}.c-party{color:#8fd2ff}.c-all{color:#e8e0d0}
+#chatin{margin:4px 6px 6px;background:#0c0a08;border:1px solid #3d3324;color:var(--ink);font:12px inherit;padding:4px 6px}
+#bar{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:3px;padding:5px 6px}
+.sl{width:44px;height:44px;border:1px solid #5a4a30;background:#0d0b08;position:relative;border-radius:2px;box-shadow:inset 0 0 6px #000;cursor:pointer}
+.sl:hover{border-color:var(--gold)}.sl.empty .ic{filter:grayscale(1) brightness(.5)}
+.sl .ic{position:absolute;inset:2px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:21px;color:#fff;text-shadow:0 0 4px #000}
+.sl .k{position:absolute;left:2px;top:0;font-size:9px;color:#d8c8a0;text-shadow:0 0 2px #000}
+.sl .n{position:absolute;right:2px;bottom:0;font-size:10px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.sl .cd{position:absolute;inset:2px;background:conic-gradient(rgba(0,0,0,.75) var(--p,0%),transparent 0);pointer-events:none}
+#castbar{left:50%;bottom:78px;transform:translateX(-50%);width:260px;height:16px;padding:2px;--c:linear-gradient(#ffd060,#b07a10)}
+#castbar i{position:absolute;left:2px;top:2px;bottom:2px;background:var(--c)}#castbar b{position:absolute;inset:0;text-align:center;font:600 11px/20px sans-serif;text-shadow:0 0 2px #000}
+#adw{right:14px;bottom:12px;padding:6px 12px;font-size:13px}#adw b{color:#ffd34a}
+#sys{position:absolute;left:50%;top:26%;transform:translateX(-50%);font-size:22px;color:#ffe08a;text-shadow:0 0 6px #000,0 0 14px rgba(255,190,80,.5);letter-spacing:1px;opacity:0;pointer-events:none;white-space:nowrap}
+#sys.show{animation:sysin 3s ease}@keyframes sysin{0%{opacity:0;transform:translate(-50%,8px)}10%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#tags,#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.nmtag{position:absolute;left:0;top:0;font-size:12px;text-align:center;white-space:nowrap;text-shadow:0 0 2px #000,0 0 3px #000;line-height:1.25}
+.nmtag small{font-size:10px;color:#c8b890}.nmtag.m{color:#ffd8b0}.nmtag.boss{color:#ff8aff;font-size:14px;font-weight:700}.nmtag.n{color:#9ef08f}.nmtag.p{color:#bfe4ff}.nmtag.sel{font-weight:700}
+.nmtag .it{color:#ffe7a0;font-size:11px}
+.hb{display:block;width:56px;height:4px;margin:2px auto 0;background:#200;border:1px solid #000}.hb b{display:block;height:100%;background:#e0473a}
+.dmg{position:absolute;left:0;top:0;font:800 20px sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.dmg.mine{color:#ffef9a}.dmg.crit{font-size:28px;color:#ffb030}.dmg.hurt{color:#ff6a5a}.dmg.other{color:#ddd;font-size:15px}.dmg.heal{color:#7cff8a}.dmg.miss{color:#9ab;font-size:15px}
+#inv{right:200px;bottom:60px;width:300px}#inv-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:8px}
+.cell{aspect-ratio:1;background:#0d0b08;border:1px solid #3d3324;position:relative;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.cell b{position:absolute;right:1px;bottom:0;font-size:9px;color:#fff;text-shadow:0 0 2px #000}.cell:hover{border-color:var(--gold)}
+#inv .ft{padding:0 8px 8px;font-size:12px;color:#c8b890}#inv .ft b{color:#ffd34a}
+#dlg{left:50%;top:50%;transform:translate(-50%,-50%);width:420px;max-height:70vh;overflow:auto}
+#dlg-text{padding:12px 14px;font-size:14px;line-height:1.6}#dlg-body{padding:0 10px 10px}
+#dlg .sub{color:var(--gold);font-size:12px;margin:8px 2px 4px;border-bottom:1px solid #3d3324}
+#dlg .row{display:flex;align-items:center;gap:6px;padding:3px 2px;font-size:13px}#dlg .row span:first-child{flex:1}#dlg .pr{color:#ffd34a;font-size:12px}
+#dlg button{background:linear-gradient(#3a2f20,#1a140c);border:1px solid var(--line);color:var(--ink);font:12px inherit;padding:2px 8px;cursor:pointer}
+#death{left:50%;top:40%;transform:translate(-50%,-50%);padding:18px 26px;text-align:center}#death p{margin:0 0 12px;font-size:16px}
+#credits{left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-height:75vh;display:flex;flex-direction:column}#credits-body{white-space:pre-wrap;font-size:12px;padding:10px 14px;overflow:auto;margin:0}
+#help{position:absolute;left:12px;bottom:212px;font-size:11px;color:#b8a888;text-shadow:0 0 2px #000;line-height:1.5}
+/* 로그인 */
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#2a2418 0,#0a0806 70%)}
+#login .box{width:440px;padding:26px 28px}
+#login h1{margin:0 0 4px;font:700 34px serif;letter-spacing:6px;text-align:center;background:linear-gradient(#ffe7b0,#b8873a);-webkit-background-clip:text;color:transparent}
+#login .sub2{text-align:center;color:#a89878;font-size:12px;margin-bottom:18px}
+#login input{width:100%;box-sizing:border-box;margin:5px 0;padding:9px 10px;background:#0c0a08;border:1px solid #4a3d28;color:var(--ink);font:14px inherit}
+#classes{display:flex;gap:8px;margin:10px 0}#classes button{flex:1;text-align:left;background:#120f0b;border:1px solid #3d3324;color:var(--ink);padding:8px;cursor:pointer;font:inherit}
+#classes button.on{border-color:var(--gold);background:#2a2216}#classes small{display:block;font-size:11px;color:#a89878;margin-top:3px}
+#login .row2{display:flex;gap:8px;margin-top:10px}#login .row2 button{flex:1;padding:10px;font-size:15px}
+#load{height:6px;background:#120f0b;border:1px solid #3d3324;margin-top:14px;position:relative}#load:after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:linear-gradient(90deg,#8a6a2a,#ffd060)}
+#loadt{font-size:11px;color:#a89878;margin-top:4px;text-align:center}#lerr{color:#ff7a6a;font-size:12px;min-height:16px;margin-top:6px;text-align:center}
+</style></head>
+<body>
+<div id="game">
+  <div id="tags"></div><div id="fx"></div>
+  <div id="hud" hidden>
+    <div id="st" class="win"><div class="ttl">상태</div>
+      <div class="nm"><b id="st-name"></b><span id="st-cls"></span></div>
+      <div class="bar" id="b-cp"><i></i><b></b></div><div class="bar" id="b-hp"><i></i><b></b></div><div class="bar" id="b-mp"><i></i><b></b></div>
+      <div class="bar" id="b-xp"><i></i><b></b></div><div id="buffs"></div></div>
+    <div id="tg" class="win" hidden><div class="ttl">대상</div><div class="nm"><b id="tg-name"></b><span id="tg-lv"></span></div><div class="bar" id="b-tg" style="margin-bottom:8px"><i></i><b></b></div></div>
+    <div id="mmw" class="win"><canvas id="mm" width="176" height="176"></canvas></div>
+    <div id="mapn"></div>
+    <div id="tools"><button id="btn-inv" title="가방 (I)">🎒 가방</button><button id="btn-snd" title="소리">🔊</button><button id="btn-cred" title="제작진·출처">ⓘ</button></div>
+    <div id="chat" class="win"><div class="ttl">대화</div><div id="log"></div><input id="chatin" maxlength="120" placeholder="Enter 로 대화"></div>
+    <div id="help">땅 클릭: 이동 · 대상 클릭: 선택 → 다시 클릭: 공격/대화/줍기<br>F1~F12 · 1~9: 단축키 · Z 줍기 · X 앉기 · I 가방 · 오른쪽 드래그: 시점 · 휠: 확대</div>
+    <div id="castbar" class="win" hidden><i></i><b></b></div>
+    <div id="bar" class="win"></div>
+    <div id="adw" class="win">🪙 <b id="adena">0</b> 아데나</div>
+    <div id="inv" class="win" hidden><div class="ttl">가방 <span class="x" id="inv-x">✕</span></div><div id="inv-grid"></div><div class="ft">🪙 <b id="inv-adena">0</b> 아데나 · 더블클릭: 사용 · 상점에서 우클릭: 판매</div></div>
+    <div id="dlg" class="win" hidden><div class="ttl"><span id="dlg-name"></span><span class="x" id="dlg-x">✕</span></div><div id="dlg-text"></div><div id="dlg-body"></div></div>
+    <div id="death" class="win" hidden><p>쓰러졌습니다.</p><button class="btn" id="respawn">마을에서 다시 시작</button></div>
+    <div id="credits" class="win" hidden><div class="ttl">제작진 · 출처 <span class="x" id="credits-x">✕</span></div><pre id="credits-body"></pre></div>
+    <div id="sys"></div>
+  </div>
 </div>
+<div id="login"><div class="box win">
+  <h1>ERA ONLINE</h1><div class="sub2">가족 서버 · 최대 5명</div>
+  <input id="u" placeholder="캐릭터 이름 (한글·영문 2~12자)" maxlength="12"><input id="p" type="password" placeholder="비밀번호 (4자 이상)">
+  <div id="classes"></div>
+  <div class="row2"><button class="btn" id="go" disabled>접속</button><button class="btn" id="new" disabled>새 캐릭터 만들기</button></div>
+  <div id="load"></div><div id="loadt">불러오는 중…</div><div id="lerr"></div>
+</div></div>
 <script type="module" src="main.js"></script>
 </body></html>

@@ -1,0 +1,129 @@
+[
+ {
+  "id": "human_fighter",
+  "name": "휴먼 파이터",
+  "base": "fighter",
+  "model": "king",
+  "desc": "단단한 갑옷과 한손검. 가까이서 버티며 싸운다.",
+  "grow": {
+   "maxHp": [
+    120,
+    34
+   ],
+   "maxMp": [
+    40,
+    9
+   ],
+   "maxCp": [
+    80,
+    22
+   ],
+   "pAtk": [
+    12,
+    4.2
+   ],
+   "mAtk": [
+    5,
+    1.1
+   ],
+   "pDef": [
+    45,
+    5.5
+   ],
+   "mDef": [
+    32,
+    3.6
+   ],
+   "atkSpd": [
+    1.25,
+    0.004
+   ],
+   "castSpd": [
+    1,
+    0.002
+   ],
+   "crit": [
+    5,
+    0.05
+   ],
+   "acc": [
+    33,
+    0.6
+   ],
+   "eva": [
+    33,
+    0.6
+   ]
+  },
+  "skills": [
+   "power_strike",
+   "mortal_blow",
+   "war_cry",
+   "whirlwind"
+  ]
+ },
+ {
+  "id": "human_mystic",
+  "name": "휴먼 메이지",
+  "base": "mystic",
+  "model": "sorceress",
+  "desc": "먼 거리에서 마법으로 끝낸다. 몸은 약하니 먼저 쳐라.",
+  "grow": {
+   "maxHp": [
+    90,
+    20
+   ],
+   "maxMp": [
+    80,
+    16
+   ],
+   "maxCp": [
+    50,
+    12
+   ],
+   "pAtk": [
+    7,
+    1.6
+   ],
+   "mAtk": [
+    14,
+    4.5
+   ],
+   "pDef": [
+    38,
+    4.2
+   ],
+   "mDef": [
+    45,
+    5.5
+   ],
+   "atkSpd": [
+    1.0,
+    0
+   ],
+   "castSpd": [
+    1,
+    0.006
+   ],
+   "crit": [
+    3,
+    0.03
+   ],
+   "acc": [
+    30,
+    0.5
+   ],
+   "eva": [
+    30,
+    0.6
+   ]
+  },
+  "skills": [
+   "wind_strike",
+   "heal",
+   "ice_bolt",
+   "empower",
+   "aura_flare"
+  ]
+ }
+]

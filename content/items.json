@@ -1,30 +1,134 @@
 [
-  { "id": "wood", "name": "나무", "type": "mat", "icon": "🪵", "sell": 1, "era": 0 },
-  { "id": "stone", "name": "돌", "type": "mat", "icon": "🪨", "sell": 1, "era": 0 },
-  { "id": "flint", "name": "부싯돌", "type": "mat", "icon": "🔹", "sell": 2, "era": 0, "eraPts": 2 },
-  { "id": "hide", "name": "가죽", "type": "mat", "icon": "🟫", "sell": 3, "era": 0, "eraPts": 3 },
-  { "id": "bone", "name": "뼈", "type": "mat", "icon": "🦴", "sell": 2, "era": 0, "eraPts": 2 },
-  { "id": "fiber", "name": "섬유", "type": "mat", "icon": "🌿", "sell": 1, "era": 0, "eraPts": 1 },
-  { "id": "clay", "name": "점토", "type": "mat", "icon": "🟤", "sell": 2, "era": 1, "eraPts": 2 },
-  { "id": "copper_ore", "name": "구리 광석", "type": "mat", "icon": "🟠", "sell": 6, "era": 1, "eraPts": 5 },
-  { "id": "tin_ore", "name": "주석 광석", "type": "mat", "icon": "⚪", "sell": 6, "era": 1, "eraPts": 5 },
-  { "id": "bronze_ingot", "name": "청동 주괴", "type": "mat", "icon": "🟨", "sell": 20, "era": 2, "eraPts": 14 },
-  { "id": "iron_ore", "name": "철광석", "type": "mat", "icon": "⬛", "sell": 12, "era": 2, "eraPts": 10 },
-  { "id": "iron_ingot", "name": "철 주괴", "type": "mat", "icon": "⬜", "sell": 40, "era": 3, "eraPts": 30 },
-  { "id": "berry", "name": "열매", "type": "food", "icon": "🍇", "heal": 15, "sell": 1, "era": 0, "eraPts": 1 },
-  { "id": "raw_meat", "name": "생고기", "type": "mat", "icon": "🥩", "sell": 2, "era": 0, "eraPts": 2 },
-  { "id": "cooked_meat", "name": "구운 고기", "type": "food", "icon": "🍖", "heal": 45, "sell": 6, "era": 0, "eraPts": 4 },
-  { "id": "poultice", "name": "약초 찜질", "type": "food", "icon": "🩹", "heal": 90, "sell": 10, "era": 1, "eraPts": 8 },
-  { "id": "stone_club", "name": "돌 몽둥이", "type": "weapon", "icon": "🏏", "atk": 4, "range": 1.6, "cd": 1.0, "reqLv": 1, "sell": 4, "era": 0 },
-  { "id": "flint_spear", "name": "부싯돌 창", "type": "weapon", "icon": "🔱", "atk": 8, "range": 2.2, "cd": 1.1, "reqLv": 3, "sell": 12, "era": 0 },
-  { "id": "bone_sling", "name": "뼈 투석구", "type": "weapon", "icon": "🪃", "atk": 9, "range": 6, "cd": 1.4, "reqLv": 4, "sell": 14, "era": 1 },
-  { "id": "bronze_sword", "name": "청동 검", "type": "weapon", "icon": "🗡️", "atk": 18, "range": 1.8, "cd": 0.9, "reqLv": 10, "sell": 60, "era": 2 },
-  { "id": "iron_sword", "name": "철 검", "type": "weapon", "icon": "⚔️", "atk": 32, "range": 1.9, "cd": 0.85, "reqLv": 18, "sell": 150, "era": 3 },
-  { "id": "hide_armor", "name": "가죽 갑옷", "type": "armor", "icon": "🧥", "def": 3, "reqLv": 1, "sell": 8, "era": 0 },
-  { "id": "bone_armor", "name": "뼈 갑옷", "type": "armor", "icon": "🦺", "def": 7, "reqLv": 6, "sell": 25, "era": 1 },
-  { "id": "bronze_armor", "name": "청동 갑옷", "type": "armor", "icon": "🛡️", "def": 15, "reqLv": 11, "sell": 90, "era": 2 },
-  { "id": "iron_armor", "name": "철 갑옷", "type": "armor", "icon": "🪖", "def": 26, "reqLv": 19, "sell": 220, "era": 3 },
-  { "id": "stone_pick", "name": "돌 곡괭이", "type": "tool", "icon": "⛏️", "tier": 0, "sell": 5, "era": 0 },
-  { "id": "bronze_pick", "name": "청동 곡괭이", "type": "tool", "icon": "⚒️", "tier": 1, "sell": 40, "era": 2 },
-  { "id": "iron_pick", "name": "철 곡괭이", "type": "tool", "icon": "🔨", "tier": 2, "sell": 90, "era": 3 }
+ {
+  "id": "adena",
+  "name": "아데나",
+  "kind": "currency",
+  "icon": "🪙",
+  "price": 1,
+  "stack": true,
+  "desc": "대륙에서 쓰는 금화."
+ },
+ {
+  "id": "hp_potion",
+  "name": "체력 회복제",
+  "kind": "potion",
+  "icon": "🧪",
+  "price": 40,
+  "stack": true,
+  "desc": "HP 150 회복. 재사용 10초.",
+  "use": {
+   "hp": 150,
+   "cd": 10000
+  }
+ },
+ {
+  "id": "greater_hp_potion",
+  "name": "고급 체력 회복제",
+  "kind": "potion",
+  "icon": "❤",
+  "price": 180,
+  "stack": true,
+  "desc": "HP 450 회복. 재사용 10초.",
+  "use": {
+   "hp": 450,
+   "cd": 10000
+  }
+ },
+ {
+  "id": "mp_potion",
+  "name": "마나 회복제",
+  "kind": "potion",
+  "icon": "💧",
+  "price": 120,
+  "stack": true,
+  "desc": "MP 80 회복. 재사용 15초.",
+  "use": {
+   "mp": 80,
+   "cd": 15000
+  }
+ },
+ {
+  "id": "escape_scroll",
+  "name": "귀환 주문서",
+  "kind": "potion",
+  "icon": "📜",
+  "price": 200,
+  "stack": true,
+  "desc": "가장 가까운 마을로 돌아간다.",
+  "use": {
+   "cd": 5000
+  }
+ },
+ {
+  "id": "torn_cloth",
+  "name": "찢어진 천",
+  "kind": "etc",
+  "icon": "🧵",
+  "price": 16,
+  "stack": true,
+  "desc": "도적이 두른 천 조각. 상점에 판다."
+ },
+ {
+  "id": "orc_tusk",
+  "name": "오크 송곳니",
+  "kind": "etc",
+  "icon": "🦷",
+  "price": 40,
+  "stack": true,
+  "desc": "단단한 송곳니. 상점에 판다."
+ },
+ {
+  "id": "old_bone",
+  "name": "오래된 뼈",
+  "kind": "etc",
+  "icon": "🦴",
+  "price": 60,
+  "stack": true,
+  "desc": "마력이 남은 뼈. 상점에 판다."
+ },
+ {
+  "id": "wolf_pelt",
+  "name": "늑대 가죽",
+  "kind": "etc",
+  "icon": "🐺",
+  "price": 8,
+  "stack": true,
+  "desc": "부드러운 가죽. 상점에 판다."
+ },
+ {
+  "id": "spider_silk",
+  "name": "거미줄 뭉치",
+  "kind": "etc",
+  "icon": "🕸",
+  "price": 20,
+  "stack": true,
+  "desc": "질긴 거미줄. 상점에 판다."
+ },
+ {
+  "id": "lizard_scale",
+  "name": "리자드맨 비늘",
+  "kind": "etc",
+  "icon": "🦎",
+  "price": 55,
+  "stack": true,
+  "desc": "단단한 비늘. 상점에 판다."
+ },
+ {
+  "id": "minotaur_horn",
+  "name": "미노타우로스의 뿔",
+  "kind": "etc",
+  "icon": "🐂",
+  "price": 3000,
+  "stack": true,
+  "desc": "미궁 주인의 증표."
+ },
+ {
+  "id": "dragon_scale",
+  "name": "흑룡의 비늘",
+  "kind": "etc",
+  "icon": "🐉",
+  "price": 20000,
+  "stack": true,
+  "desc": "흑룡을 쓰러뜨린 증표. 비싸게 팔린다."
+ }
 ]

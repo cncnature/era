@@ -1,9 +1,0 @@
-[
-  { "id": "first_hunt", "npc": "elder", "title": "첫 사냥", "desc": "들판의 산토끼 3마리를 사냥하라.", "type": "kill", "target": "hare", "count": 3, "xp": 40, "shells": 15, "items": [{ "item": "hide_armor", "q": 1 }] },
-  { "id": "flint_gather", "npc": "elder", "title": "부싯돌 모으기", "desc": "부싯돌 5개를 가져오라.", "type": "collect", "target": "flint", "count": 5, "xp": 50, "shells": 20, "items": [{ "item": "flint_spear", "q": 1 }], "req": "first_hunt" },
-  { "id": "boar_trouble", "npc": "elder", "title": "멧돼지 소동", "desc": "멧돼지 6마리를 처치하라.", "type": "kill", "target": "boar", "count": 6, "xp": 120, "shells": 40, "items": [], "req": "flint_gather" },
-  { "id": "wolf_pack", "npc": "elder", "title": "늑대 무리", "desc": "늑대 5마리를 처치하라.", "type": "kill", "target": "wolf", "count": 5, "xp": 300, "shells": 80, "items": [{ "item": "bone_armor", "q": 1 }], "req": "boar_trouble" },
-  { "id": "era_call", "npc": "monument", "title": "시대의 부름", "desc": "석상에 재료를 바쳐 시대 포인트를 30 기여하라.", "type": "donate", "target": "era", "count": 30, "xp": 80, "shells": 30, "items": [] },
-  { "id": "ore_run", "npc": "smith", "title": "광석 운반", "desc": "구리 광석 6개를 가져오라.", "type": "collect", "target": "copper_ore", "count": 6, "xp": 200, "shells": 60, "items": [], "req": "boar_trouble" },
-  { "id": "bear_hunt", "npc": "smith", "title": "동굴곰 사냥", "desc": "동굴곰 2마리를 처치하라.", "type": "kill", "target": "cave_bear", "count": 2, "xp": 500, "shells": 150, "items": [{ "item": "bone_sling", "q": 1 }], "req": "wolf_pack" }
-]

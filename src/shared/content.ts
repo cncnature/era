@@ -1,55 +1,79 @@
 import type { ZoneDef } from './mapgen';
 
-export interface ItemDef { id: string; name: string; type: 'mat' | 'food' | 'weapon' | 'armor' | 'tool'; icon: string; sell: number; era: number;
-  heal?: number; atk?: number; def?: number; range?: number; cd?: number; reqLv?: number; tier?: number; eraPts?: number }
-export interface MonsterDef { id: string; name: string; icon: string; sprite?: string; lv: number; hp: number; atk: number; def: number; xp: number; speed: number;
-  aggro: number; range: number; cd: number; respawn: number; minEra?: number; drops: { item: string; p: number }[]; shells: [number, number] }
-export interface SpawnDef { zone: string; monster: string; n: number; area: [number, number, number, number]; minEra?: number }
-export interface NodeDef { id: string; name: string; icon: string; item: string; q: [number, number]; tier: number; respawn: number; minEra?: number; extra?: { item: string; p: number }[] }
-export interface NodePlacement { zone: string; node: string; n: number; area: [number, number, number, number] }
-export interface NpcDef { id: string; name: string; icon: string; zone: string; x: number; y: number; text: string; quests: string[]; monument?: boolean; shop?: { item: string; price: number }[] }
-export interface QuestDef { id: string; npc: string; title: string; desc: string; type: 'kill' | 'collect' | 'donate'; target: string; count: number; xp: number; shells: number; items: { item: string; q: number }[]; req?: string }
-export interface RecipeDef { id: string; out: string; q: number; in: { item: string; q: number }[]; era: number }
-export interface SkillDef { id: string; name: string; icon: string; lv: number; cd: number; type: 'hit' | 'heal' | 'aoe'; mult?: number; range?: number; heal?: number; radius?: number }
-export interface EraDef { id: number; name: string; goal: number }
+export type Stat = 'maxHp' | 'maxMp' | 'maxCp' | 'pAtk' | 'mAtk' | 'pDef' | 'mDef' | 'atkSpd' | 'castSpd' | 'crit' | 'speed' | 'acc' | 'eva';
+export type Stats = Record<Stat, number>;
 
-export interface Content {
-  eras: EraDef[]; zones: ZoneDef[]; items: Map<string, ItemDef>; monsters: Map<string, MonsterDef>; spawns: SpawnDef[];
-  nodes: Map<string, NodeDef>; placements: NodePlacement[]; npcs: Map<string, NpcDef>; quests: Map<string, QuestDef>;
-  recipes: RecipeDef[]; skills: Map<string, SkillDef>;
+export interface ClassDef {
+  id: string; name: string; base: 'fighter' | 'mystic'; model: string; desc: string;
+  /** [기본값, 레벨당 증가] */
+  grow: Partial<Record<Stat, [number, number]>>;
+  skills: string[];
+  next?: { to: string; lv: number }[];
+}
+export interface SkillDef {
+  id: string; name: string; desc: string; lv: number;
+  kind: 'phys' | 'magic' | 'heal' | 'buff' | 'debuff';
+  power: number; mp: number; cast: number; reuse: number; range: number;
+  aoe?: number; self?: boolean;
+  buff?: { stat: Stat; mul: number; dur: number; name: string };
+  anim: 'attack' | 'spin' | 'cast' | 'shoot';
+  fx: string; icon: string; color: string;
+}
+export interface MonsterDef {
+  id: string; name: string; model: string; lv: number;
+  hp: number; pAtk: number; pDef: number; mDef: number; mAtk?: number;
+  atkSpd: number; speed: number; range: number; aggro: boolean; exp: number;
+  adena: [number, number];
+  drops: { item: string; chance: number; min: number; max: number }[];
+  scale?: number; tint?: string; boss?: boolean; respawn?: number;
+  skill?: { name: string; power: number; range: number; reuse: number; fx: string };
+}
+export interface ItemDef {
+  id: string; name: string; kind: 'currency' | 'potion' | 'etc'; icon: string; price: number; stack: boolean; desc: string;
+  use?: { hp?: number; mp?: number; cd: number };
+}
+export interface NpcDef {
+  id: string; name: string; model: string; title: string; lines: string[];
+  shop?: string[]; teleports?: { to: string; x: number; y: number; label: string; price: number }[];
+}
+export interface ModelDef {
+  file: string; scale: number; tint?: string; hide?: string[]; static?: 'crawl' | 'stomp' | 'sway';
+  anims: { idle?: string; run?: string; attack?: string[]; cast?: string; shoot?: string; spin?: string; hit?: string; die?: string; sit?: string; sitIdle?: string; cheer?: string };
+}
+export interface SpawnDef { zone: string; monster: string; x: number; y: number; n: number; r: number }
+export interface NpcSpot { zone: string; npc: string; x: number; y: number; rot: number }
+
+export interface RawContent {
+  classes: ClassDef[]; skills: SkillDef[]; monsters: MonsterDef[]; items: ItemDef[]; npcs: NpcDef[];
+  zones: ZoneDef[]; spawns: SpawnDef[]; npcSpots: NpcSpot[]; models: Record<string, ModelDef>;
+}
+export interface Content extends RawContent {
+  classById: Map<string, ClassDef>; skillById: Map<string, SkillDef>; monsterById: Map<string, MonsterDef>;
+  itemById: Map<string, ItemDef>; npcById: Map<string, NpcDef>; zoneById: Map<string, ZoneDef>;
 }
 
-const byId = <T extends { id: string }>(a: T[]) => new Map(a.map((x) => [x.id, x]));
-
-/** 콘텐츠 검증: 참조 무결성을 시작 시점에 확인해, 오타로 인한 런타임 오류를 막는다. */
-export function buildContent(raw: { eras: any; zones: any; items: any; monsters: any; spawns: any; nodes: any; npcs: any; quests: any; recipes: any; skills: any }): Content {
-  const c: Content = {
-    eras: raw.eras, zones: raw.zones, items: byId<ItemDef>(raw.items), monsters: byId<MonsterDef>(raw.monsters), spawns: raw.spawns,
-    nodes: byId<NodeDef>(raw.nodes.defs), placements: raw.nodes.placements, npcs: byId<NpcDef>(raw.npcs), quests: byId<QuestDef>(raw.quests),
-    recipes: raw.recipes, skills: byId<SkillDef>(raw.skills),
+/** 참조 무결성 검사 후 색인을 붙인다. 문제가 있으면 throw */
+export function buildContent(raw: RawContent): Content {
+  const idx = <T extends { id: string }>(arr: T[], what: string) => {
+    const m = new Map<string, T>(); for (const x of arr) { if (m.has(x.id)) throw new Error(`중복 ${what}: ${x.id}`); m.set(x.id, x); } return m;
   };
-  const errs: string[] = [];
-  const need = (ok: boolean, m: string) => { if (!ok) errs.push(m); };
-  const zoneIds = new Set(c.zones.map((z) => z.id));
-  need(c.eras.every((e, i) => e.id === i) , 'eras id는 0부터 연속이어야 합니다');
-  const chk = (id: string, where: string) => need(c.items.has(id), `${where}: 알 수 없는 아이템 ${id}`);
-  for (const m of c.monsters.values()) m.drops.forEach((d) => chk(d.item, `monster ${m.id}`));
-  for (const n of c.nodes.values()) { chk(n.item, `node ${n.id}`); n.extra?.forEach((e) => chk(e.item, `node ${n.id}`)); }
-  for (const s of c.spawns) { need(zoneIds.has(s.zone), `spawn zone ${s.zone}`); need(c.monsters.has(s.monster), `spawn monster ${s.monster}`); }
-  for (const p of c.placements) { need(zoneIds.has(p.zone), `placement zone ${p.zone}`); need(c.nodes.has(p.node), `placement node ${p.node}`); }
-  for (const n of c.npcs.values()) { need(zoneIds.has(n.zone), `npc zone ${n.zone}`); n.quests.forEach((q) => need(c.quests.has(q), `npc ${n.id} quest ${q}`)); n.shop?.forEach((s) => chk(s.item, `npc ${n.id} shop`)); }
-  for (const q of c.quests.values()) {
-    need(c.npcs.has(q.npc), `quest ${q.id} npc`);
-    if (q.type === 'kill') need(c.monsters.has(q.target), `quest ${q.id} target`);
-    if (q.type === 'collect') chk(q.target, `quest ${q.id}`);
-    q.items.forEach((i) => chk(i.item, `quest ${q.id} reward`));
-    if (q.req) need(c.quests.has(q.req), `quest ${q.id} req`);
+  const c: Content = { ...raw, classById: idx(raw.classes, '직업'), skillById: idx(raw.skills, '스킬'), monsterById: idx(raw.monsters, '몬스터'),
+    itemById: idx(raw.items, '아이템'), npcById: idx(raw.npcs, 'NPC'), zoneById: idx(raw.zones, '지역') };
+  const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
+  need(c.itemById.has('adena'), '아데나 아이템 없음');
+  for (const k of raw.classes) {
+    need(raw.models[k.model], `직업 ${k.id} 모델 ${k.model}`);
+    for (const s of k.skills) need(c.skillById.has(s), `직업 ${k.id} 스킬 ${s}`);
+    for (const n of k.next ?? []) need(c.classById.has(n.to), `직업 ${k.id} 전직 ${n.to}`);
   }
-  for (const r of c.recipes) { chk(r.out, `recipe ${r.id}`); r.in.forEach((i) => chk(i.item, `recipe ${r.id}`)); }
-  for (const z of c.zones) z.portals.forEach((p) => {
-    need(zoneIds.has(p.to), `portal ${z.id}->${p.to}`);
-    const dest = c.zones.find((q) => q.id === p.to); if (dest) need(p.tx > 0 && p.ty > 0 && p.tx < dest.w - 1 && p.ty < dest.h - 1, `portal ${z.id}->${p.to} 도착 좌표`);
-  });
-  if (errs.length) throw new Error('콘텐츠 오류:\n' + errs.join('\n'));
+  for (const m of raw.monsters) { need(raw.models[m.model], `몬스터 ${m.id} 모델 ${m.model}`); for (const d of m.drops) need(c.itemById.has(d.item), `몬스터 ${m.id} 드롭 ${d.item}`); }
+  for (const n of raw.npcs) {
+    need(raw.models[n.model], `NPC ${n.id} 모델 ${n.model}`);
+    for (const s of n.shop ?? []) need(c.itemById.has(s), `NPC ${n.id} 상점 ${s}`);
+    for (const t of n.teleports ?? []) need(c.zoneById.has(t.to), `NPC ${n.id} 순간이동 ${t.to}`);
+  }
+  for (const z of raw.zones) for (const p of z.portals) need(c.zoneById.has(p.to), `지역 ${z.id} 포털 ${p.to}`);
+  for (const s of raw.spawns) { need(c.zoneById.has(s.zone), `스폰 지역 ${s.zone}`); need(c.monsterById.has(s.monster), `스폰 몬스터 ${s.monster}`); }
+  for (const s of raw.npcSpots) { need(c.zoneById.has(s.zone), `NPC 위치 지역 ${s.zone}`); need(c.npcById.has(s.npc), `NPC 위치 ${s.npc}`); }
   return c;
 }

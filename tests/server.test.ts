@@ -1,69 +1,72 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import WebSocket from 'ws';
 import { loadContent } from '../src/server/content';
 import { Db } from '../src/server/db';
 import { Game } from '../src/server/game';
 import { startNet } from '../src/server/net';
-import { BotClient } from '../src/bot/client';
 import { TICK_MS } from '../src/shared/constants';
+import { Monster, Drop } from '../src/server/entities';
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const root = new URL('..', import.meta.url).pathname;
-const db = new Db(':memory:'), game = new Game(loadContent(), db, 42);
-const port = 18000 + Math.floor(Math.random() * 1000);
-const net = startNet(game, { port, host: '127.0.0.1', root, maxPlayers: 5, loginPerMin: 1000 });
-const timer = setInterval(() => game.step(), TICK_MS);
+let g: Game, net: { close: () => void }, timer: NodeJS.Timeout; const PORT = 18555;
+beforeAll(() => { g = new Game(loadContent(), new Db(':memory:')); net = startNet(g, { port: PORT, host: '127.0.0.1', root: process.cwd(), loginPerMin: 999, maxPlayers: 5 }); timer = setInterval(() => g.step(), TICK_MS); });
 afterAll(() => { clearInterval(timer); net.close(); });
-const url = `ws://127.0.0.1:${port}`;
+
+function client(name: string, cls = 'human_fighter') {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`); const msgs: any[] = []; let me: any = null; const ents = new Map<number, any>();
+  ws.on('message', (d) => { const m = JSON.parse(d.toString()); msgs.push(m); if (m.t === 'snap') { me = m.me; for (const e of m.add) ents.set(e.id, e); for (const id of m.rm) ents.delete(id); } if (m.t === 'welcome') me = m.me; });
+  const send = (m: any) => ws.send(JSON.stringify(m));
+  const until = async (f: () => any, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 50)); } throw new Error('timeout'); };
+  return { ws, msgs, send, until, get me() { return me; }, ents };
+}
 
 describe('서버 통합', () => {
-  it('가입·로그인·잘못된 비밀번호·중복 이름', async () => {
-    const a = new BotClient(url, 'Alice'); await a.connect(true);
-    await sleep(300); expect(a.me!.zone).toBe('hearth'); expect(a.inv[0]?.id).toBe('stone_club'); a.close(); await sleep(100);
-    await expect(new BotClient(url, 'Alice', 'wrongpass1').connect(false)).rejects.toThrow('비밀번호');
-    await expect(new BotClient(url, 'Alice').connect(true)).rejects.toThrow('이미 있는');
-    const a2 = new BotClient(url, 'Alice'); await a2.connect(false); a2.close();
-  });
-  it('이동은 서버가 결정하고 벽·속도 제한을 지킨다', async () => {
-    const b = new BotClient(url, 'Mover'); await b.connect(true); await sleep(200);
-    const x0 = b.me!.x; b.move(1, 0); await sleep(1000); b.move(0, 0); await sleep(200);
-    const dx = b.me!.x - x0; expect(dx).toBeGreaterThan(2.5); expect(dx).toBeLessThan(5.2);   // 4.2타일/초, 약 1초
-    // 위조된 큰 입력값도 -1..1 로 잘린다
-    const x1 = b.me!.x; b.send({ t: 'in', seq: ++b.seq, mx: 999, my: 0 } as any); await sleep(500); b.move(0, 0);
-    expect(b.me!.x - x1).toBeLessThan(2.6); b.close();
-  });
-  it('5명 초과 접속은 거절된다', async () => {
-    const bots: BotClient[] = [];
-    for (let i = 0; i < 5; i++) { const b = new BotClient(url, `Cap${i}`); try { await b.connect(true); bots.push(b); } catch { /* 앞 시험의 접속자가 남은 경우 */ } }
-    await expect(new BotClient(url, 'Over6').connect(true)).rejects.toThrow('가득');
-    bots.forEach((b) => b.close()); await sleep(200);
-  });
-  it('채집→제작→퀘스트→시대 기부 전체 흐름', async () => {
-    const b = new BotClient(url, 'Flow'); await b.connect(true); await sleep(300);
-    const p = [...game.players.values()].find((q) => q.c.name === 'Flow')!;
-    // 서버 상태를 직접 세팅해 흐름만 검증(좌표는 석상 근처)
-    const mon = [...game.zones.get('hearth')!.ents.values()].find((e: any) => e.def?.monument)!;
-    game.zones.get('hearth')!.moveTo(p, mon.x - 1, mon.y);
-    game.give(p, 'flint', 40); await sleep(100);
-    const slot = p.c.inv.findIndex((s) => s?.id === 'flint');
-    b.send({ t: 'donate', slot, qty: 40 }); await sleep(300);
-    expect(game.eraPoints).toBe(80);
-    expect(game.era).toBe(0);
-    game.give(p, 'hide', 99); game.give(p, 'bone', 99); await sleep(50);
-    for (let i = 0; i < 3; i++) { b.send({ t: 'donate', slot: p.c.inv.findIndex((s) => s?.id === 'hide'), qty: 99 }); await sleep(60); }
-    b.send({ t: 'donate', slot: p.c.inv.findIndex((s) => s?.id === 'bone'), qty: 99 }); await sleep(300);
-    expect(game.era).toBeGreaterThanOrEqual(1);
-    expect(b.chat.some((c) => c.msg.includes('진화'))).toBe(true);
-    const before = game.zones.get('wilds')!.monsters.length; b.close(); expect(before).toBeGreaterThan(0);
-  });
-  it('몬스터를 잡으면 경험치·전리품·퀘스트 진행', async () => {
-    const b = new BotClient(url, 'Slayer'); await b.connect(true); await sleep(200);
-    const p = [...game.players.values()].find((q) => q.c.name === 'Slayer')!;
-    const wilds = game.zones.get('wilds')!; game.teleport(p, 'wilds', 6.5, 40.5); await sleep(100);
-    p.c.quests['first_hunt'] = { state: 'active', prog: 0 };
-    const hare = wilds.monsters.find((m) => m.def.id === 'hare')!;
-    wilds.moveTo(p, hare.x + 0.8, hare.y); p.lv = 20; p.c.lv = 20; game.recalc(p); p.hp = p.mh;
-    b.send({ t: 'target', id: hare.id }); await sleep(2500);
-    expect(hare.state).toBe('dead');
-    expect(p.c.xp).toBeGreaterThan(0); expect(p.c.quests['first_hunt'].prog).toBe(1); b.close();
-  });
+  it('로그인·이동·전투·드롭·줍기·레벨업', async () => {
+    const c = client('Hunter'); await c.until(() => c.ws.readyState === 1);
+    c.send({ t: 'login', name: 'Hunter', pass: 'pass1', create: true, cls: 'human_fighter' });
+    await c.until(() => c.me);
+    expect(c.me.clsName).toBe('휴먼 파이터');
+    const p = [...g.players.values()][0];
+    // 사냥터로 이동해 늑대 옆에 선다
+    const z = g.zones.get('plains')!; const wolf = z.monsters.find((m) => m.def.id === 'wolf')!;
+    g.teleport(p, 'plains', wolf.x + 2, wolf.y);
+    await c.until(() => c.ents.has(wolf.id));
+    // 클릭 이동
+    const x0 = p.x; c.send({ t: 'move', x: p.x - 3, y: p.y }); await new Promise((r) => setTimeout(r, 900)); expect(Math.abs(p.x - x0)).toBeGreaterThan(1);
+    // 공격 → 처치
+    c.send({ t: 'attack', id: wolf.id });
+    await c.until(() => wolf.state === 'dead', 25000);
+    expect(p.c.exp + (p.c.lv - 1) * 1000).toBeGreaterThan(0);
+    // 드롭 줍기
+    const drops = [...z.ents.values()].filter((e) => e instanceof Drop);
+    expect(drops.length).toBeGreaterThan(0);
+    const before = p.c.adena; const near = drops.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; c.send({ t: 'pickup', id: near.id }); await c.until(() => p.c.adena > before || p.c.inv.some((s) => s && s.id !== 'hp_potion' && s.id !== 'escape_scroll'), 12000);
+    // 스킬
+    const w2 = z.monsters.find((m) => m.def.id === 'wolf' && m.state !== 'dead')!; g.teleport(p, 'plains', w2.x + 1.5, w2.y);
+    c.send({ t: 'target', id: w2.id }); await new Promise((r) => setTimeout(r, 200));
+    const mp0 = p.mp; c.send({ t: 'skill', id: 'power_strike' }); await c.until(() => p.mp < mp0, 4000);
+    c.ws.close();
+  }, 40000);
+
+  it('마을에서는 공격 불가, 5명 제한, 상점', async () => {
+    const cs: ReturnType<typeof client>[] = []; for (let i = 0; i < 6; i++) { const c = client('P' + i); await c.until(() => c.ws.readyState === 1); c.send({ t: 'login', name: 'P' + i, pass: 'pass1', create: true, cls: i % 2 ? 'human_mystic' : 'human_fighter' }); cs.push(c); }
+    await new Promise((r) => setTimeout(r, 600));
+    expect(cs[5].msgs.some((m) => m.t === 'err' && /가득/.test(m.msg))).toBe(true);
+    const p = g.byName.get('p0')!; const town = g.zones.get('town')!;
+    const merchant = [...town.ents.values()].find((e: any) => e.def?.id === 'merchant')!;
+    g.teleport(p, 'town', merchant.x + 1, merchant.y);
+    cs[0].send({ t: 'talk', id: merchant.id }); await cs[0].until(() => cs[0].msgs.find((m) => m.t === 'dialog'));
+    const ad = p.c.adena; cs[0].send({ t: 'buy', npc: merchant.id, item: 'hp_potion', n: 2 }); await cs[0].until(() => p.c.adena === ad - 80);
+    for (const c of cs) c.ws.close();
+    await new Promise((r) => setTimeout(r, 300));
+  }, 20000);
+
+  it('몬스터가 플레이어를 공격하고 죽으면 마을로 부활', async () => {
+    const c = client('Victim'); await c.until(() => c.ws.readyState === 1);
+    c.send({ t: 'login', name: 'Victim', pass: 'pass1', create: true }); await c.until(() => c.me);
+    const p = g.byName.get('victim')!; const z = g.zones.get('ruins')!; const boss = z.monsters.find((m) => m.def.id === 'dragon')!;
+    g.teleport(p, 'ruins', boss.x + 2, boss.y);
+    await c.until(() => c.msgs.some((m) => m.t === 'dead'), 30000);
+    c.send({ t: 'respawn' }); await c.until(() => p.zone?.def.id === 'town');
+    expect(p.hp).toBeGreaterThan(0); c.ws.close();
+  }, 40000);
 });

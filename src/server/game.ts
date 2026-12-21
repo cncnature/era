@@ -1,305 +1,406 @@
-import { TICK_MS, TICK_HZ, SNAP_EVERY, VIEW_R, PLAYER_SPEED, PLAYER_RADIUS, INV_SLOTS, xpForLevel, MAX_LEVEL, T } from '../shared/constants';
-import { moveWithCollision, canStand, tileAt } from '../shared/mapgen';
-import type { Content, ItemDef } from '../shared/content';
-import type { EraInfo, Me, WireEnt, ItemStack, C2S } from '../shared/protocol';
+import type { Content, MonsterDef, SkillDef, Stats, Stat } from '../shared/content';
+import type { Ev, Me, WireEnt, S2C } from '../shared/protocol';
+import { generateMap, canStand, moveWithCollision } from '../shared/mapgen';
+import { findPath, nearestFree } from '../shared/path';
 import { rng } from '../shared/rng';
-import { Ent, Monster, ResNode, Npc, Drop, Player, Zone, type CharData } from './entities';
+import { TICK_MS, SNAP_EVERY, VIEW_R, PLAYER_RADIUS, MELEE_RANGE, INV_SLOTS, ADENA, MAX_LEVEL } from '../shared/constants';
+import { classStats, expToNext, physDamage, magicDamage, hitChance, expMul } from '../shared/formulas';
+import { Zone, Player, Monster, Npc, Drop, type CharData, type Ent } from './entities';
 import type { Db } from './db';
 
 export const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 5);
-const MONSTER_RADIUS = 0.35, LEASH = 14, INTERACT_R = 2.6;
+const R = rng(Date.now() & 0xffffff);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const AGGRO_R = 7, LEASH = 22, PICK_R = 1.6, TALK_R = 3.2, DROP_LOCK = 15000, DROP_LIFE = 90000;
 
 export class Game {
   zones = new Map<string, Zone>();
   players = new Map<number, Player>();
   byName = new Map<string, Player>();
-  tick = 0;
-  eraPoints = 0; contrib: Record<string, number> = {};
-  private rnd = Math.random;
-  now = 0;                       // 게임 시간(초). 시험에서 직접 구동 가능.
-  constructor(public c: Content, public db: Db, seed = 0) {
-    if (seed) this.rnd = rng(seed);
-    const w = db.getWorld<{ points: number; contrib: Record<string, number> }>('era');
-    if (w) { this.eraPoints = w.points; this.contrib = w.contrib; }
-    for (const zd of c.zones) this.zones.set(zd.id, new Zone(zd));
-    this.populate();
+  tick = 0; now = Date.now();
+
+  constructor(public c: Content, public db: Db) {
+    for (const def of c.zones) this.zones.set(def.id, new Zone(def, generateMap(def)));
+    for (const s of c.npcSpots) {
+      const z = this.zones.get(s.zone)!; const n = new Npc(c.npcById.get(s.npc)!);
+      const p = nearestFree(z.map, s.x, s.y, 0.4) ?? s; n.x = p.x; n.y = p.y; n.r = s.rot; z.add(n);
+    }
+    for (const s of c.spawns) {
+      const z = this.zones.get(s.zone)!, def = c.monsterById.get(s.monster)!;
+      for (let i = 0; i < s.n; i++) { const m = new Monster(def, s); this.place(z, m); z.add(m); z.monsters.push(m); }
+    }
   }
 
-  // ---------- 월드 구성 ----------
-  get era() { let e = 0; for (const d of this.c.eras) if (this.eraPoints >= d.goal) e = d.id; return e; }
-  eraInfo(): EraInfo {
-    const e = this.era, nx = this.c.eras[e + 1];
-    const top = Object.entries(this.contrib).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, pts]) => ({ name, pts }));
-    return { id: e, name: this.c.eras[e].name, points: this.eraPoints, next: nx ? nx.goal : null, top };
+  // ---------- 접속 ----------
+  newChar(name: string, cls: string): CharData {
+    const k = this.c.classById.get(cls) ?? this.c.classes[0];
+    const st = classStats(k, 1); const town = this.c.zones[0];
+    return { name, cls: k.id, lv: 1, exp: 0, hp: st.maxHp, mp: st.maxMp, cp: st.maxCp, zone: town.id, x: town.spawn.x, y: town.spawn.y, adena: 100,
+      inv: [{ id: 'hp_potion', n: 10 }, { id: 'escape_scroll', n: 1 }, ...Array(INV_SLOTS - 2).fill(null)] };
   }
-  private freeSpot(z: Zone, area: [number, number, number, number], rad: number) {
-    for (let i = 0; i < 60; i++) {
-      const x = area[0] + this.rnd() * (area[2] - area[0]), y = area[1] + this.rnd() * (area[3] - area[1]);
-      if (!canStand(z.map, x, y, rad + 0.2)) continue;
-      if (tileAt(z.map, x, y) === T.PORTAL || tileAt(z.map, x, y) === T.WATER) continue;
-      if (Math.hypot(x - z.def.spawn.x, y - z.def.spawn.y) < 6 && z.def.safe === undefined) continue;
-      return { x, y };
-    }
-    return null;
-  }
-  private populate() {
-    for (const n of this.c.npcs.values()) this.zones.get(n.zone)!.add(new Npc(n));
-    for (const p of this.c.placements) {
-      const z = this.zones.get(p.zone)!, def = this.c.nodes.get(p.node)!;
-      for (let i = 0; i < p.n; i++) { const s = this.freeSpot(z, p.area, 0.4); if (!s) continue; const n = new ResNode(def, s.x, s.y); z.nodes.push(n); z.add(n); }
-    }
-    this.syncEraContent();
-  }
-  /** 시대가 오르면 새 몬스터·자원을 연다. 여러 번 호출해도 안전(멱등). */
-  syncEraContent() {
-    const era = this.era;
-    for (const s of this.c.spawns) {
-      if ((s.minEra ?? 0) > era) continue;
-      const z = this.zones.get(s.zone)!;
-      if (z.def.safe) continue;
-      const have = z.monsters.filter((m) => m.def.id === s.monster).length;
-      const def = this.c.monsters.get(s.monster)!;
-      for (let i = have; i < s.n; i++) { const p = this.freeSpot(z, s.area, MONSTER_RADIUS); if (!p) continue; const m = new Monster(def, p.x, p.y); z.monsters.push(m); z.add(m); }
-    }
-    for (const z of this.zones.values()) for (const n of z.nodes) { const f = n.avail(this.now, era) ? 0 : 4; if (n.f !== f) { n.f = f; n.touch(); } }
-  }
-
-  // ---------- 접속/해제 ----------
   addPlayer(c: CharData): Player {
-    const p = new Player(c);
-    const z = this.zones.get(c.zone) ?? this.zones.get('hearth')!;
-    if (z.def.id !== c.zone) { p.c.zone = z.def.id; p.x = z.def.spawn.x; p.y = z.def.spawn.y; }
-    if (!canStand(z.map, p.x, p.y, PLAYER_RADIUS)) { p.x = z.def.spawn.x; p.y = z.def.spawn.y; }
-    this.recalc(p);
-    if (p.hp <= 0) p.hp = p.mh;
-    z.add(p); this.players.set(p.id, p); this.byName.set(p.c.name.toLowerCase(), p);
+    if (!this.c.classById.has(c.cls)) c.cls = this.c.classes[0].id;
+    while (c.inv.length < INV_SLOTS) c.inv.push(null);
+    const p = new Player(c); const z = this.zones.get(c.zone) ?? this.zones.get(this.c.zones[0].id)!;
+    const pos = nearestFree(z.map, c.x, c.y, PLAYER_RADIUS) ?? z.def.spawn; p.x = pos.x; p.y = pos.y;
+    const st = this.stats(p); p.hp = Math.min(c.hp || st.maxHp, st.maxHp); p.mp = Math.min(c.mp, st.maxMp); p.cp = Math.min(c.cp, st.maxCp);
+    if (p.hp <= 0) { p.hp = st.maxHp; }
+    z.add(p); this.players.set(p.id, p); this.byName.set(c.name.toLowerCase(), p);
     return p;
   }
-  removePlayer(p: Player) {
-    this.savePlayer(p);
-    p.zone?.remove(p);
-    this.players.delete(p.id); this.byName.delete(p.c.name.toLowerCase());
-    for (const m of this.mobsTargeting(p)) { m.target = null; m.state = 'return'; }
-  }
-  private mobsTargeting(p: Player) { const out: Monster[] = []; if (p.zone) for (const m of p.zone.monsters) if (m.target === p) out.push(m); return out; }
-  savePlayer(p: Player) {
-    p.c.zone = p.zone?.def.id ?? p.c.zone; p.c.x = p.x; p.c.y = p.y; p.c.hp = p.hp; p.c.lv = p.lv;
-    this.db.saveChar(p.c.name, p.c);
-  }
-  saveAll() {
-    for (const p of this.players.values()) this.savePlayer(p);
-    this.db.setWorld('era', { points: this.eraPoints, contrib: this.contrib });
-  }
-  newChar(name: string): CharData {
-    return { name, zone: 'hearth', x: 28, y: 28, hp: 80, lv: 1, xp: 0, shells: 10,
-      inv: [{ id: 'stone_club', q: 1 }, { id: 'stone_pick', q: 1 }, { id: 'berry', q: 5 }, ...Array(INV_SLOTS - 3).fill(null)],
-      eq: { weapon: null, armor: null, tool: null }, quests: {}, donated: 0 };
-  }
+  removePlayer(p: Player) { this.savePlayer(p); p.zone?.remove(p); this.players.delete(p.id); this.byName.delete(p.c.name.toLowerCase());
+    for (const z of this.zones.values()) for (const m of z.monsters) { m.hate.delete(p.id); if (m.tg === p.id) m.tg = 0; } }
+  savePlayer(p: Player) { Object.assign(p.c, { hp: Math.max(1, Math.round(p.hp)), mp: Math.round(p.mp), cp: Math.round(p.cp), x: p.x, y: p.y, zone: p.zone?.def.id ?? p.c.zone }); this.db.saveChar(p.c.name, p.c); }
+  saveAll() { for (const p of this.players.values()) this.savePlayer(p); }
 
-  // ---------- 스탯 ----------
-  item(id: string | null | undefined): ItemDef | null { return id ? this.c.items.get(id) ?? null : null; }
-  atk(p: Player) { return 2 + p.lv * 1.6 + (this.item(p.c.eq.weapon)?.atk ?? 0); }
-  def(p: Player) { return p.lv * 0.8 + (this.item(p.c.eq.armor)?.def ?? 0); }
-  range(p: Player) { return this.item(p.c.eq.weapon)?.range ?? 1.3; }
-  cd(p: Player) { return this.item(p.c.eq.weapon)?.cd ?? 1.1; }
-  recalc(p: Player) { p.lv = p.c.lv; p.mh = 60 + p.lv * 20; if (p.hp > p.mh) p.hp = p.mh; p.touch(); }
+  // ---------- 능력치 ----------
+  stats(p: Player): Stats {
+    const s = classStats(this.c.classById.get(p.c.cls)!, p.c.lv);
+    for (const b of p.buffs) if (b.until > this.now) s[b.stat] *= b.mul;
+    return s;
+  }
   me(p: Player): Me {
-    return { x: p.x, y: p.y, hp: p.hp, mh: p.mh, xp: p.c.xp, xn: xpForLevel(p.lv), lv: p.lv, ack: p.ack, shells: p.c.shells, zone: p.zone!.def.id };
+    const s = this.stats(p), k = this.c.classById.get(p.c.cls)!;
+    const cd: Record<string, number> = {}; for (const [k2, t] of p.cd) if (t > this.now) cd[k2] = t - this.now;
+    return { id: p.id, name: p.c.name, cls: k.id, clsName: k.name, lv: p.c.lv, exp: p.c.exp, next: expToNext(p.c.lv),
+      hp: Math.round(p.hp), mp: Math.round(p.mp), cp: Math.round(p.cp), maxHp: Math.round(s.maxHp), maxMp: Math.round(s.maxMp), maxCp: Math.round(s.maxCp),
+      pAtk: Math.round(s.pAtk), mAtk: Math.round(s.mAtk), pDef: Math.round(s.pDef), mDef: Math.round(s.mDef), atkSpd: +s.atkSpd.toFixed(2), castSpd: +s.castSpd.toFixed(2),
+      crit: +s.crit.toFixed(1), speed: +s.speed.toFixed(1), adena: p.c.adena, target: p.tg,
+      cast: p.cast ? { skill: p.cast.skill, end: p.cast.end - this.now, total: p.cast.total } : undefined,
+      cd, buffs: p.buffs.filter((b) => b.until > this.now).map((b) => ({ name: b.name, left: b.until - this.now })),
+      skills: k.skills.filter((id) => this.c.skillById.get(id)!.lv <= p.c.lv) };
   }
 
   // ---------- 인벤토리 ----------
-  count(p: Player, id: string) { let n = 0; for (const s of p.c.inv) if (s?.id === id) n += s.q; return n; }
-  give(p: Player, id: string, q: number): number {
-    const stackMax = 99; let left = q;
-    for (const s of p.c.inv) if (left > 0 && s && s.id === id && s.q < stackMax) { const a = Math.min(left, stackMax - s.q); s.q += a; left -= a; }
-    for (let i = 0; i < p.c.inv.length && left > 0; i++) if (!p.c.inv[i]) { const a = Math.min(left, stackMax); p.c.inv[i] = { id, q: a }; left -= a; }
-    p.dirtyInv = true; return q - left;     // 실제로 넣은 수
+  count(p: Player, id: string) { if (id === ADENA) return p.c.adena; return p.c.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
+  give(p: Player, id: string, n: number): boolean {
+    if (id === ADENA) { p.c.adena += n; p.invDirty = true; return true; }
+    const st = p.c.inv.find((s) => s && s.id === id && s.n + n <= 9999);
+    if (st) st.n += n; else { const i = p.c.inv.indexOf(null); if (i < 0) return false; p.c.inv[i] = { id, n }; }
+    p.invDirty = true; return true;
   }
-  take(p: Player, id: string, q: number): boolean {
-    if (this.count(p, id) < q) return false;
-    let left = q;
-    for (let i = 0; i < p.c.inv.length && left > 0; i++) { const s = p.c.inv[i]; if (s && s.id === id) { const a = Math.min(left, s.q); s.q -= a; left -= a; if (s.q <= 0) p.c.inv[i] = null; } }
-    p.dirtyInv = true; return true;
+  take(p: Player, id: string, n: number): boolean {
+    if (this.count(p, id) < n) return false;
+    if (id === ADENA) { p.c.adena -= n; p.invDirty = true; return true; }
+    for (let i = 0; i < p.c.inv.length && n > 0; i++) { const s = p.c.inv[i]; if (!s || s.id !== id) continue; const k = Math.min(s.n, n); s.n -= k; n -= k; if (s.n <= 0) p.c.inv[i] = null; }
+    p.invDirty = true; return true;
   }
-  log(p: Player, msg: string) { p.send({ t: 'log', msg }); }
 
-  // ---------- 틱 ----------
+  // ---------- 이동·경로 ----------
+  place(z: Zone, m: Monster) {
+    for (let i = 0; i < 40; i++) {
+      const a = R() * Math.PI * 2, r = Math.sqrt(R()) * m.spawn.r; const x = m.spawn.x + Math.cos(a) * r, y = m.spawn.y + Math.sin(a) * r;
+      if (canStand(z.map, x, y, 0.45)) { m.x = x; m.y = y; m.home = { x, y }; return; }
+    }
+    const p = nearestFree(z.map, m.spawn.x, m.spawn.y, 0.45) ?? z.def.spawn; m.x = p.x; m.y = p.y; m.home = { ...p };
+  }
+  setPath(p: Player | Monster, tx: number, ty: number, rad: number) {
+    const z = p.zone!; const goal = nearestFree(z.map, tx, ty, rad); if (!goal) { p.path = []; return false; }
+    const path = findPath(z.map, p.x, p.y, goal.x, goal.y, rad, 12000); p.path = path ?? []; return !!path;
+  }
+  /** 경로를 따라 dt 만큼 걷는다. 도착하면 true */
+  walk(e: Player | Monster, speed: number, dt: number, rad: number): boolean {
+    let left = speed * dt;
+    while (left > 0 && e.path.length) {
+      const w = e.path[0]; const d = dist(e, w);
+      if (d <= left) { e.x = w.x; e.y = w.y; e.path.shift(); left -= d; continue; }
+      const dx = (w.x - e.x) / d * left, dy = (w.y - e.y) / d * left;
+      const n = moveWithCollision(e.zone!.map, e.x, e.y, dx, dy, rad);
+      if (Math.abs(n.x - e.x) + Math.abs(n.y - e.y) < 1e-4) { e.path = []; break; }
+      e.r = Math.atan2(w.x - e.x, w.y - e.y); e.x = n.x; e.y = n.y; left = 0;
+    }
+    e.zone!.moved(e); e.touch();
+    return e.path.length === 0;
+  }
+  face(e: Ent, t: { x: number; y: number }) { const r = Math.atan2(t.x - e.x, t.y - e.y); if (Math.abs(r - e.r) > 0.01) { e.r = r; e.touch(); } }
+
+  // ---------- 메인 루프 ----------
   step() {
-    this.tick++; this.now = this.tick / TICK_HZ;
-    const dt = TICK_MS / 1000;
+    this.tick++; this.now = Date.now(); const dt = TICK_MS / 1000;
+    for (const p of this.players.values()) this.updatePlayer(p, dt);
     for (const z of this.zones.values()) {
-      for (const p of [...z.players]) this.updatePlayer(p, z, dt);
-      for (const m of z.monsters) this.updateMonster(m, z, dt);
-      for (const n of z.nodes) if (n.locked && this.now >= n.respawnAt) { n.locked = false; n.f = n.avail(this.now, this.era) ? 0 : 4; n.touch(); }
-      for (const e of z.ents.values()) if (e instanceof Drop && this.now >= e.expireAt) z.remove(e);
+      if (![...this.players.values()].some((p) => p.zone === z)) { for (const m of z.monsters) if (m.state === 'dead' && this.now >= m.respawnAt) this.respawnMonster(m); continue; }
+      for (const m of z.monsters) this.updateMonster(m, dt);
+      for (const e of [...z.ents.values()]) if (e instanceof Drop && this.now > e.expire) { z.remove(e); }
     }
     if (this.tick % SNAP_EVERY === 0) this.snapshots();
-    if (this.tick % (TICK_HZ * 30) === 0) this.saveAll();
+    for (const z of this.zones.values()) z.events.length = 0;
+    if (this.tick % (TICK_MS ? Math.round(30000 / TICK_MS) : 600) === 0) this.saveAll();
   }
 
-  private updatePlayer(p: Player, z: Zone, dt: number) {
-    if (p.dead) return;
-    if (p.mx || p.my) {
-      const l = Math.hypot(p.mx, p.my) || 1;
-      const r = moveWithCollision(z.map, p.x, p.y, (p.mx / l) * PLAYER_SPEED * dt, (p.my / l) * PLAYER_SPEED * dt, PLAYER_RADIUS);
-      z.moveTo(p, r.x, r.y);
-      this.checkPortal(p, z);
-      if (p.zone !== z) return;
+  updatePlayer(p: Player, dt: number) {
+    const s = this.stats(p); const z = p.zone!;
+    if (p.st === 'dead') return;
+    p.buffs = p.buffs.filter((b) => b.until > this.now);
+    // 회복: 전투 중이 아니면 빨리, 앉으면 3배
+    const calm = this.now - p.lastHurt > 6000, sit = p.st === 'sit' ? 3 : 1;
+    p.hp = Math.min(s.maxHp, p.hp + s.maxHp * (calm ? 0.012 : 0.003) * sit * dt);
+    p.mp = Math.min(s.maxMp, p.mp + s.maxMp * (calm ? 0.015 : 0.004) * sit * dt);
+    p.cp = Math.min(s.maxCp, p.cp + s.maxCp * 0.02 * dt);
+    if (p.tick++ % 10 === 0) p.touch();
+
+    // 시전 중
+    if (p.cast) {
+      if (this.now >= p.cast.end) { const c = p.cast; p.cast = null; this.finishSkill(p, c.skill, c.target); p.st = 'idle'; p.touch(); }
+      return;
     }
-    // 자동 공격
-    const t = p.target;
-    if (t) {
-      if (!(t instanceof Monster) || t.state === 'dead' || t.zone !== z) p.target = null;
-      else if (this.now >= p.atkAt && Math.hypot(t.x - p.x, t.y - p.y) <= this.range(p)) {
-        p.atkAt = this.now + this.cd(p);
-        this.hitMonster(p, t, 1, z);
+    const pend = p.pending;
+    if (pend) {
+      const t = z.ents.get(pend.id);
+      const gone = !t || (t instanceof Monster && t.state === 'dead');
+      if (gone) { p.pending = null; p.path = []; p.st = 'idle'; p.touch(); return; }
+      let range = 1;
+      if (pend.type === 'attack') range = MELEE_RANGE + (t instanceof Monster ? (t.def.scale ?? 1) * 0.35 : 0);
+      else if (pend.type === 'skill') { const sk = this.c.skillById.get(pend.skill)!; range = sk.range + (t instanceof Monster ? (t.def.scale ?? 1) * 0.35 : 0); }
+      else if (pend.type === 'pickup') range = PICK_R * 0.7; else if (pend.type === 'talk') range = TALK_R * 0.8;
+      const d = dist(p, t);
+      if (d > range) {
+        if (!p.path.length || this.now - p.pathFor.at > 400 && dist(p.pathFor, t) > 0.8) { this.setPath(p, t.x, t.y, PLAYER_RADIUS); p.pathFor = { x: t.x, y: t.y, at: this.now }; }
+        p.st = 'run'; this.walk(p, s.speed, dt, PLAYER_RADIUS); return;
       }
+      p.path = []; this.face(p, t);
+      if (pend.type === 'attack') {
+        if (p.st === 'run') { p.st = 'idle'; p.touch(); }
+        if (this.now >= p.nextAtk) { p.nextAtk = this.now + 1000 / s.atkSpd; p.st = 'atk'; p.touch(); z.emit(p.x, p.y, { k: 'swing', a: p.id, t: t.id }); this.hitMonster(p, t as Monster, 0, 'phys', undefined, 330); }
+        else if (this.now > p.nextAtk - 1000 / s.atkSpd + 500 && p.st === 'atk') { p.st = 'idle'; p.touch(); }
+      } else if (pend.type === 'skill') { p.pending = null; this.startSkill(p, pend.skill, t.id); }
+      else if (pend.type === 'pickup') { p.pending = null; p.st = 'idle'; this.pickup(p, t as Drop); }
+      else if (pend.type === 'talk') { p.pending = null; p.st = 'idle'; this.talk(p, t as Npc); }
+      return;
     }
-    // 회복
-    if (this.now >= p.regenAt) {
-      p.regenAt = this.now + 2;
-      if (this.now - p.lastHurt > 5 && p.hp < p.mh) { p.hp = Math.min(p.mh, p.hp + Math.ceil(p.mh * 0.02)); p.touch(); }
-    }
+    if (p.path.length) { p.st = 'run'; if (this.walk(p, s.speed, dt, PLAYER_RADIUS)) { p.st = 'idle'; p.touch(); } this.checkPortal(p); }
+    else if (p.st === 'run' || p.st === 'atk') { p.st = 'idle'; p.touch(); }
   }
 
-  private checkPortal(p: Player, z: Zone) {
-    if (tileAt(z.map, p.x, p.y) !== T.PORTAL || this.now < p.portalAt) return;
-    const po = z.def.portals.find((q) => Math.hypot(q.x + 0.5 - p.x, q.y + 0.5 - p.y) < 1.2);
-    if (!po) return;
-    p.portalAt = this.now + 1.5;
-    if ((po.minEra ?? 0) > this.era) { this.log(p, `${this.c.eras[po.minEra!].name} 시대가 되어야 갈 수 있습니다.`); return; }
-    this.teleport(p, po.to, po.tx + 0.5, po.ty + 0.5);
+  checkPortal(p: Player) {
+    if (this.now - p.lastPortal < 1500) return;
+    for (const po of p.zone!.def.portals) {
+      if (Math.hypot(p.x - po.x, p.y - po.y) > 1.6) continue;
+      if (po.minLv && p.c.lv < po.minLv) { if (this.now - p.lastPortalMsg > 3000) { p.lastPortalMsg = this.now; p.send({ t: 'chat', ch: 'sys', from: '', msg: `레벨 ${po.minLv} 이상만 들어갈 수 있습니다.` }); } return; }
+      this.teleport(p, po.to, po.tx, po.ty); return;
+    }
   }
   teleport(p: Player, zoneId: string, x: number, y: number) {
-    const dz = this.zones.get(zoneId)!; const old = p.zone!;
-    for (const m of this.mobsTargeting(p)) { m.target = null; m.state = 'return'; }
-    old.remove(p); p.x = x; p.y = y; p.target = null; p.known.clear(); dz.add(p); p.portalAt = this.now + 1.5;
-    p.send({ t: 'zone', zone: { id: dz.def.id, name: dz.def.name, w: dz.def.w, h: dz.def.h, seed: dz.def.seed }, me: this.me(p) });
-    p.dirtyInv = true; p.dirtyQuests = true;
+    const z = this.zones.get(zoneId)!; p.zone?.remove(p);
+    const pos = nearestFree(z.map, x, y, PLAYER_RADIUS) ?? z.def.spawn; p.x = pos.x; p.y = pos.y;
+    p.path = []; p.pending = null; p.cast = null; p.tg = 0; p.st = 'idle'; p.lastPortal = this.now; p.known.clear(); z.add(p); p.touch();
+    p.c.zone = z.def.id; p.send({ t: 'zone', zone: { id: z.def.id, name: z.def.name } });
+  }
+
+  // ---------- 스킬 ----------
+  canUseSkill(p: Player, id: string): string | null {
+    const k = this.c.classById.get(p.c.cls)!, sk = this.c.skillById.get(id);
+    if (!sk || !k.skills.includes(id)) return '배우지 않은 스킬입니다.';
+    if (sk.lv > p.c.lv) return `레벨 ${sk.lv}에 배웁니다.`;
+    if ((p.cd.get(id) ?? 0) > this.now) return '아직 사용할 수 없습니다.';
+    if (p.mp < sk.mp) return 'MP 가 부족합니다.';
+    if (p.cast) return '시전 중입니다.';
+    return null;
+  }
+  startSkill(p: Player, id: string, target: number) {
+    const sk = this.c.skillById.get(id)!; const s = this.stats(p);
+    const err = this.canUseSkill(p, id); if (err) { p.send({ t: 'chat', ch: 'sys', from: '', msg: err }); return; }
+    p.mp -= sk.mp; p.cd.set(id, this.now + sk.reuse);
+    const ms = Math.round(sk.cast / (sk.kind === 'phys' ? s.atkSpd / 1.2 : s.castSpd));
+    p.cast = { skill: id, target, end: this.now + ms, total: ms }; p.st = 'cast'; p.path = []; p.touch();
+    p.zone!.emit(p.x, p.y, { k: 'cast', a: p.id, t: target, skill: id, ms });
+  }
+  finishSkill(p: Player, id: string, target: number) {
+    const sk = this.c.skillById.get(id)!; const z = p.zone!;
+    if (sk.kind === 'buff' && sk.buff) {
+      p.buffs = p.buffs.filter((b) => b.name !== sk.buff!.name); p.buffs.push({ stat: sk.buff.stat as Stat, mul: sk.buff.mul, until: this.now + sk.buff.dur, name: sk.buff.name });
+      z.emit(p.x, p.y, { k: 'fx', a: p.id, t: p.id, fx: sk.fx }); return;
+    }
+    if (sk.kind === 'heal') {
+      const t = (z.ents.get(target) instanceof Player ? z.ents.get(target) as Player : p);
+      const s = this.stats(t), v = Math.round(sk.power + this.stats(p).mAtk * 0.6);
+      t.hp = Math.min(s.maxHp, t.hp + v); t.touch(); z.emit(t.x, t.y, { k: 'heal', t: t.id, v }); z.emit(t.x, t.y, { k: 'fx', a: p.id, t: t.id, fx: sk.fx }); return;
+    }
+    const center = sk.self ? p : z.ents.get(target);
+    if (!center) return;
+    const targets: Monster[] = [];
+    if (sk.aoe) { for (const e of z.query(center.x, center.y, sk.aoe + 1)) if (e instanceof Monster && e.state !== 'dead' && dist(e, center) <= sk.aoe + (e.def.scale ?? 1) * 0.3) targets.push(e); }
+    else if (center instanceof Monster && center.state !== 'dead') targets.push(center);
+    z.emit(center.x, center.y, { k: 'fx', a: p.id, t: center.id, fx: sk.fx });
+    const delay = sk.anim === 'shoot' ? Math.min(600, 120 + dist(p, center) * 45) : 250;
+    for (const t of targets) this.hitMonster(p, t, sk.power, sk.kind === 'magic' ? 'magic' : 'phys', sk.id, delay);
   }
 
   // ---------- 전투 ----------
-  private rand(a: number, b: number) { return a + this.rnd() * (b - a); }
-  private ev(z: Zone, k: any, e: Ent, v?: number, crit?: boolean) { z.events.push({ k, id: e.id, v, x: e.x, y: e.y, crit }); }
-  hitMonster(p: Player, m: Monster, mult: number, z: Zone) {
-    const crit = this.rnd() < 0.1;
-    let dmg = Math.max(1, Math.round((this.atk(p) * mult * this.rand(0.85, 1.15) - m.def.def * 0.5) * (crit ? 1.6 : 1)));
-    m.hp -= dmg; m.touch();
-    this.ev(z, 'dmg', m, dmg, crit);
-    if (m.state !== 'chase' && m.state !== 'dead') { m.state = 'chase'; }
-    if (!m.target || m.target.dead) m.target = p;
-    if (m.hp <= 0) this.killMonster(m, p, z);
+  hitMonster(p: Player, m: Monster, power: number, kind: 'phys' | 'magic', skill?: string, delay = 0) {
+    const s = this.stats(p);
+    const apply = () => {
+      if (m.state === 'dead' || !m.zone) return;
+      const z = m.zone;
+      if (kind === 'phys' && R() > hitChance(30 + p.c.lv, 30 + m.def.lv * 0.6, p.c.lv - m.def.lv)) { z.emit(m.x, m.y, { k: 'dmg', a: p.id, t: m.id, v: 0, miss: true, skill }); this.aggro(m, p, 1); return; }
+      const crit = R() * 100 < (skill === 'mortal_blow' ? s.crit * 4 : kind === 'magic' ? 5 : s.crit);
+      const v = kind === 'magic' ? magicDamage(s.mAtk, m.def.mDef, power, crit, R) : physDamage(s.pAtk, m.def.pDef, power, crit, R);
+      m.hp -= v; m.touch(); z.emit(m.x, m.y, { k: 'dmg', a: p.id, t: m.id, v, crit, skill });
+      this.aggro(m, p, v);
+      if (m.hp <= 0) this.killMonster(m);
+    };
+    if (delay > 0) setTimeout(apply, delay); else apply();
   }
-  private killMonster(m: Monster, killer: Player, z: Zone) {
-    m.state = 'dead'; m.hp = 0; m.target = null; m.respawnAt = this.now + m.def.respawn;
-    z.remove(m);
-    for (const p of z.players) if (p.target === m) p.target = null;
-    const bonus = 1 + this.era * 0.05;
-    this.gainXp(killer, Math.round(m.def.xp * bonus));
-    const sh = Math.round(this.rand(m.def.shells[0], m.def.shells[1])); killer.c.shells += sh;
-    for (const d of m.def.drops) if (this.rnd() < d.p) {
-      const drop = new Drop({ id: d.item, q: 1 }, m.x + this.rand(-0.6, 0.6), m.y + this.rand(-0.6, 0.6), killer.id, this.now + 15, this.now + 90);
-      if (canStand(z.map, drop.x, drop.y, 0.1)) z.add(drop); else { drop.x = m.x; drop.y = m.y; z.add(drop); }
+  aggro(m: Monster, p: Player, v: number) {
+    m.hate.set(p.id, (m.hate.get(p.id) ?? 0) + v);
+    if (m.state === 'idle' || m.state === 'return') { m.state = 'chase'; m.tg = p.id; m.path = []; m.touch(); }
+  }
+  killMonster(m: Monster) {
+    const z = m.zone!; m.state = 'dead'; m.st = 'dead'; m.hp = 0; m.tg = 0; m.path = []; m.deadAt = this.now; m.touch();
+    m.respawnAt = this.now + (m.def.respawn ?? 12000 + R() * 8000);
+    z.emit(m.x, m.y, { k: 'die', id: m.id });
+    const total = [...m.hate.values()].reduce((a, b) => a + b, 0) || 1;
+    let top: Player | null = null, topV = -1;
+    for (const [pid, v] of m.hate) {
+      const p = this.players.get(pid); if (!p || p.zone !== z) continue;
+      if (v > topV) { topV = v; top = p; }
+      const exp = Math.round(m.def.exp * (v / total) * expMul(p.c.lv, m.def.lv));
+      if (exp > 0) this.gainExp(p, exp);
     }
-    for (const [qid, qs] of Object.entries(killer.c.quests)) {
-      const q = this.c.quests.get(qid)!;
-      if (qs.state === 'active' && q.type === 'kill' && q.target === m.def.id) {
-        qs.prog = Math.min(q.count, qs.prog + 1);
-        if (qs.prog >= q.count) { qs.state = 'ready'; this.log(killer, `퀘스트 완료 가능: ${q.title}`); }
-        killer.dirtyQuests = true;
-      }
+    m.hate.clear();
+    const owner = top?.id ?? 0;
+    const drops: [string, number][] = [[ADENA, Math.round(m.def.adena[0] + R() * (m.def.adena[1] - m.def.adena[0]))]];
+    for (const d of m.def.drops) if (R() < d.chance) drops.push([d.item, d.min + Math.floor(R() * (d.max - d.min + 1))]);
+    drops.forEach(([it, n], i) => {
+      const a = (i / drops.length) * Math.PI * 2 + R(), r = 0.5 + R() * 0.6 * Math.sqrt(drops.length);
+      const dr = new Drop(it, n, owner, this.now + DROP_LOCK, this.now + DROP_LIFE);
+      const pos = nearestFree(z.map, m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, 0.1) ?? { x: m.x, y: m.y }; dr.x = pos.x; dr.y = pos.y; z.add(dr);
+    });
+    if (m.def.boss) for (const p of this.players.values()) p.send({ t: 'chat', ch: 'sys', from: '', msg: `${top?.c.name ?? '누군가'} 님이 ${m.def.name}을(를) 쓰러뜨렸습니다!` });
+  }
+  gainExp(p: Player, n: number) {
+    p.c.exp += n; p.send({ t: 'chat', ch: 'exp', from: '', msg: `경험치 ${n.toLocaleString()} 을(를) 얻었습니다.` });
+    while (p.c.lv < MAX_LEVEL && p.c.exp >= expToNext(p.c.lv)) {
+      p.c.exp -= expToNext(p.c.lv); p.c.lv++;
+      const s = this.stats(p); p.hp = s.maxHp; p.mp = s.maxMp; p.cp = s.maxCp; p.touch();
+      p.zone!.emit(p.x, p.y, { k: 'lvl', id: p.id, lv: p.c.lv });
+      p.send({ t: 'chat', ch: 'sys', from: '', msg: `레벨이 ${p.c.lv}(으)로 올랐습니다!` });
+      const k = this.c.classById.get(p.c.cls)!;
+      for (const sid of k.skills) { const sk = this.c.skillById.get(sid)!; if (sk.lv === p.c.lv) p.send({ t: 'chat', ch: 'sys', from: '', msg: `새 스킬을 배웠습니다: ${sk.name}` }); }
     }
   }
-  gainXp(p: Player, xp: number) {
-    if (p.lv >= MAX_LEVEL) return;
-    p.c.xp += xp;
-    while (p.lv < MAX_LEVEL && p.c.xp >= xpForLevel(p.lv)) {
-      p.c.xp -= xpForLevel(p.lv); p.c.lv++; this.recalc(p); p.hp = p.mh;
-      this.ev(p.zone!, 'lvl', p, p.lv); this.log(p, `레벨 ${p.lv} 달성!`);
-    }
+  hurtPlayer(m: Monster, p: Player, raw: number, kind: 'phys' | 'magic') {
+    const s = this.stats(p); const z = p.zone!;
+    if (kind === 'phys' && R() > hitChance(30 + m.def.lv * 0.6, 30 + p.c.lv, m.def.lv - p.c.lv)) { z.emit(p.x, p.y, { k: 'dmg', a: m.id, t: p.id, v: 0, miss: true }); return; }
+    const crit = R() < 0.05;
+    let v = kind === 'magic' ? magicDamage(m.def.mAtk ?? m.def.pAtk, s.mDef, raw, crit, R) : physDamage(m.def.pAtk, s.pDef, raw, crit, R);
+    p.lastHurt = this.now; if (p.st === 'sit') p.st = 'idle';
+    // CP 먼저 깎인다(리니지2식). 몬스터 공격은 CP 를 절반만 쓴다
+    const fromCp = Math.min(p.cp, v * 0.5); p.cp -= fromCp; p.hp -= v - fromCp; p.touch();
+    z.emit(p.x, p.y, { k: 'dmg', a: m.id, t: p.id, v, crit });
+    if (p.hp <= 0) this.killPlayer(p, m);
   }
-  hurtPlayer(p: Player, dmg: number, z: Zone) {
-    if (p.dead) return;
-    p.hp -= dmg; p.lastHurt = this.now; p.touch(); this.ev(z, 'dmg', p, dmg);
-    if (p.hp <= 0) {
-      p.hp = 0; p.dead = true; p.f |= 2; p.target = null; p.mx = p.my = 0;
-      const lost = Math.floor(p.c.shells * 0.05); p.c.shells -= lost;
-      this.log(p, `쓰러졌습니다. 조개 ${lost}개를 잃었습니다.`);
-      for (const m of this.mobsTargeting(p)) { m.target = null; m.state = 'return'; }
-    }
+  killPlayer(p: Player, m: Monster) {
+    p.hp = 0; p.st = 'dead'; p.path = []; p.pending = null; p.cast = null; p.tg = 0; p.touch();
+    p.zone!.emit(p.x, p.y, { k: 'die', id: p.id });
+    const lost = Math.min(p.c.exp, Math.round(expToNext(p.c.lv) * 0.03)); p.c.exp -= lost;
+    p.send({ t: 'chat', ch: 'sys', from: '', msg: `${m.def.name}에게 쓰러졌습니다. 경험치 ${lost.toLocaleString()} 을(를) 잃었습니다.` });
+    p.send({ t: 'dead' });
+    for (const z of this.zones.values()) for (const mm of z.monsters) { mm.hate.delete(p.id); if (mm.tg === p.id) { mm.tg = 0; mm.state = 'return'; this.setPath(mm, mm.home.x, mm.home.y, 0.45); } }
   }
-  respawn(p: Player) {
-    if (!p.dead) return;
-    p.dead = false; p.f &= ~2; p.hp = Math.ceil(p.mh * 0.5);
-    const h = this.zones.get('hearth')!;
-    if (p.zone !== h) this.teleport(p, 'hearth', h.def.spawn.x, h.def.spawn.y);
-    else { h.moveTo(p, h.def.spawn.x, h.def.spawn.y); p.known.clear(); }
-    p.touch();
+  respawnPlayer(p: Player) {
+    if (p.st !== 'dead') return;
+    const town = this.c.zones.find((z) => z.kind === 'town')!; const s = this.stats(p);
+    p.hp = s.maxHp * 0.7; p.mp = s.maxMp * 0.5; p.cp = 0; p.st = 'idle';
+    this.teleport(p, town.id, town.spawn.x, town.spawn.y);
   }
 
-  private updateMonster(m: Monster, z: Zone, dt: number) {
-    if (m.state === 'dead') {
-      if (this.now >= m.respawnAt && (m.def.minEra ?? 0) <= this.era) {
-        m.state = 'idle'; m.hp = m.mh; m.x = m.sx; m.y = m.sy; m.target = null; z.add(m);
+  // ---------- 몬스터 AI ----------
+  respawnMonster(m: Monster) { const z = m.zone!; m.hp = m.def.hp; m.state = 'idle'; m.st = 'idle'; m.hate.clear(); this.place(z, m); z.moved(m); m.touch(); }
+  updateMonster(m: Monster, dt: number) {
+    const z = m.zone!, d = m.def;
+    if (m.state === 'dead') { if (this.now >= m.respawnAt) this.respawnMonster(m); return; }
+    if (m.state === 'idle') {
+      if (m.hp < d.hp) m.hp = Math.min(d.hp, m.hp + d.hp * 0.05 * dt);
+      if (d.aggro && this.now >= m.nextScan) {
+        m.nextScan = this.now + 400 + R() * 300;
+        for (const e of z.query(m.x, m.y, AGGRO_R)) if (e instanceof Player && e.st !== 'dead' && !z.def.safe && e.c.lv < d.lv + 12) { this.aggro(m, e, 1); return; }
+      }
+      if (m.path.length) { m.st = 'run'; if (this.walk(m, d.speed * 0.45, dt, 0.4)) { m.st = 'idle'; m.touch(); } }
+      else if (this.now >= m.nextWander) {
+        m.nextWander = this.now + 4000 + R() * 8000;
+        if (!d.boss) { const a = R() * 6.28, r = R() * 4; this.setPath(m, m.home.x + Math.cos(a) * r, m.home.y + Math.sin(a) * r, 0.4); }
       }
       return;
     }
-    const spd = m.def.speed;
-    const step = (tx: number, ty: number, s: number) => {
-      const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy); if (d < 0.05) return d;
-      const k = Math.min(1, (s * dt) / d);
-      const r = moveWithCollision(z.map, m.x, m.y, dx * k, dy * k, MONSTER_RADIUS);
-      z.moveTo(m, r.x, r.y); return d;
-    };
-    if (m.state === 'idle') {
-      if (m.def.aggro > 0) {
-        let best: Player | null = null, bd = m.def.aggro;
-        for (const p of z.players) { if (p.dead) continue; const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < bd) { bd = d; best = p; } }
-        if (best) { m.target = best; m.state = 'chase'; return; }
-      }
-      if (this.now >= m.wanderT) {
-        m.wanderT = this.now + this.rand(2, 6);
-        const a = this.rnd() * Math.PI * 2, r = this.rnd() * 4;
-        m.wx = m.sx + Math.cos(a) * r; m.wy = m.sy + Math.sin(a) * r;
-        if (!canStand(z.map, m.wx, m.wy, MONSTER_RADIUS)) { m.wx = m.sx; m.wy = m.sy; }
-      }
-      step(m.wx, m.wy, spd * 0.4);
-    } else if (m.state === 'chase') {
-      const t = m.target;
-      if (!t || t.dead || t.zone !== z || Math.hypot(m.x - m.sx, m.y - m.sy) > LEASH) { m.target = null; m.state = 'return'; return; }
-      const d = Math.hypot(t.x - m.x, t.y - m.y);
-      if (d <= m.def.range) {
-        if (this.now >= m.atkAt) {
-          m.atkAt = this.now + m.def.cd;
-          const dmg = Math.max(1, Math.round(m.def.atk * this.rand(0.85, 1.15) - this.def(t) * 0.6));
-          m.f |= 1; m.touch(); this.hurtPlayer(t, dmg, z);
-        }
-      } else { m.f &= ~1; step(t.x, t.y, spd); }
-    } else {
-      const d = step(m.sx, m.sy, spd * 1.3);
-      if (d < 0.3) { m.state = 'idle'; m.hp = m.mh; m.touch(); }
+    if (m.state === 'return') {
+      m.hp = Math.min(d.hp, m.hp + d.hp * 0.2 * dt);
+      m.st = 'run'; if (!m.path.length) this.setPath(m, m.home.x, m.home.y, 0.4);
+      if (this.walk(m, d.speed * 1.2, dt, 0.4) || dist(m, m.home) < 1) { m.state = 'idle'; m.st = 'idle'; m.hp = d.hp; m.path = []; m.touch(); }
+      return;
     }
+    // chase
+    let t = this.players.get(m.tg);
+    if (!t || t.zone !== z || t.st === 'dead') { // 다음으로 미운 대상
+      let best = 0, bv = -1; for (const [pid, v] of m.hate) { const q = this.players.get(pid); if (q && q.zone === z && q.st !== 'dead' && v > bv) { bv = v; best = pid; } }
+      m.tg = best; t = this.players.get(best);
+      if (!t) { m.state = 'return'; m.tg = 0; m.path = []; m.touch(); return; }
+    }
+    if (dist(m, m.home) > LEASH) { m.state = 'return'; m.tg = 0; m.hate.clear(); m.path = []; m.touch(); return; }
+    const sc = d.scale ?? 1, reach = d.range + 0.3 * sc, dd = dist(m, t);
+    // 원거리·특수 스킬
+    if (d.skill && this.now >= m.nextSkill && dd <= d.skill.range) {
+      m.nextSkill = this.now + d.skill.reuse; m.st = 'cast'; m.path = []; this.face(m, t); m.touch(); m.nextAtk = this.now + 1200;
+      z.emit(m.x, m.y, { k: 'cast', a: m.id, t: t.id, skill: d.skill.fx, ms: 700 });
+      const tt = t;
+      setTimeout(() => { if (m.state !== 'chase' || tt.st === 'dead') return;
+        if (d.skill!.range > 5) z.emit(m.x, m.y, { k: 'fx', a: m.id, t: tt.id, fx: d.skill!.fx });
+        else z.emit(m.x, m.y, { k: 'fx', a: m.id, t: m.id, fx: d.skill!.fx });
+        const victims = d.skill!.range > 5 ? [tt] : [...z.query(m.x, m.y, d.skill!.range)].filter((e) => e instanceof Player) as Player[];
+        for (const v of victims) if (v.st !== 'dead') this.hurtPlayer(m, v, d.skill!.power, 'magic'); }, 700);
+      return;
+    }
+    if (dd > reach) {
+      if (this.now >= m.nextRepath || !m.path.length) { m.nextRepath = this.now + 500; this.setPath(m, t.x, t.y, 0.4); }
+      m.st = 'run'; this.walk(m, d.speed, dt, 0.4); return;
+    }
+    m.path = []; this.face(m, t);
+    if (this.now >= m.nextAtk) {
+      m.nextAtk = this.now + 1000 / d.atkSpd; m.st = 'atk'; m.touch(); z.emit(m.x, m.y, { k: 'swing', a: m.id, t: t.id });
+      const tt = t; setTimeout(() => { if (m.state === 'chase' && tt.st !== 'dead' && dist(m, tt) <= reach + 1.2) this.hurtPlayer(m, tt, 0, 'phys'); }, 380);
+    } else if (m.st === 'atk' && this.now > m.nextAtk - 1000 / d.atkSpd + 600) { m.st = 'idle'; m.touch(); }
   }
 
+  // ---------- 상호작용 ----------
+  pickup(p: Player, d: Drop) {
+    if (!d.zone) return;
+    if (d.owner && d.owner !== p.id && this.now < d.ownerUntil) { p.send({ t: 'chat', ch: 'sys', from: '', msg: '다른 사람의 전리품입니다.' }); return; }
+    if (!this.give(p, d.item, d.n)) { p.send({ t: 'chat', ch: 'sys', from: '', msg: '가방이 가득 찼습니다.' }); return; }
+    const it = this.c.itemById.get(d.item)!;
+    d.zone.emit(d.x, d.y, { k: 'pick', id: d.id, by: p.id }); d.zone.remove(d);
+    p.send({ t: 'chat', ch: 'sys', from: '', msg: `${it.name} ${d.n.toLocaleString()}개를 얻었습니다.` });
+  }
+  talk(p: Player, n: Npc) {
+    p.dialogNpc = n.id; const d = n.def;
+    p.send({ t: 'dialog', npc: n.id, name: d.name, title: d.title, text: d.lines[Math.floor(R() * d.lines.length)],
+      shop: d.shop?.map((id) => ({ item: id, price: this.c.itemById.get(id)!.price })), teleports: d.teleports?.map((t) => ({ label: t.label, price: t.price })) });
+  }
+  nearNpc(p: Player, id: number): Npc | null { const n = p.zone!.ents.get(id); return n instanceof Npc && dist(p, n) <= TALK_R + 1 ? n : null; }
+  autoLoot(p: Player) { for (const e of p.zone!.query(p.x, p.y, 8)) if (e instanceof Drop && (!e.owner || e.owner === p.id || this.now > e.ownerUntil)) return e; return null; }
+
   // ---------- 스냅샷 ----------
+  wire(e: Ent): WireEnt {
+    if (e instanceof Player) {
+      const s = this.stats(e);
+      return { id: e.id, k: 'p', x: +e.x.toFixed(2), y: +e.y.toFixed(2), r: +e.r.toFixed(2), name: e.c.name, lv: e.c.lv, hp: Math.max(0, Math.round(100 * e.hp / s.maxHp)), model: this.c.classById.get(e.c.cls)!.model, st: e.st, tg: e.tg, cls: e.c.cls, title: this.c.classById.get(e.c.cls)!.name };
+    }
+    if (e instanceof Monster) {
+      return { id: e.id, k: 'm', x: +e.x.toFixed(2), y: +e.y.toFixed(2), r: +e.r.toFixed(2), name: e.def.name, lv: e.def.lv, hp: Math.max(0, Math.round(100 * e.hp / e.def.hp)), model: e.def.model, st: e.st, tg: e.tg, boss: e.def.boss, aggro: e.def.aggro, scale: e.def.scale, tint: e.def.tint };
+    }
+    if (e instanceof Npc) return { id: e.id, k: 'n', x: e.x, y: e.y, r: e.r, name: e.def.name, lv: 0, hp: 100, model: e.def.model, st: 'idle', tg: 0, title: e.def.title };
+    const d = e as Drop; return { id: d.id, k: 'd', x: d.x, y: d.y, r: 0, name: this.c.itemById.get(d.item)!.name, lv: 0, hp: 100, model: '', st: 'idle', tg: 0, item: d.item, n: d.n };
+  }
   snapshots() {
-    for (const z of this.zones.values()) {
-      for (const p of z.players) {
-        if (!p.ws) continue;
-        const seen = new Set<number>(), add: WireEnt[] = [];
-        z.query(p.x, p.y, VIEW_R, (e) => {
-          if (e === p) return;
-          seen.add(e.id);
-          if (p.known.get(e.id) !== e.ver) { p.known.set(e.id, e.ver); add.push(e.wire()); }
-        });
-        const rm: number[] = [];
-        for (const id of p.known.keys()) if (!seen.has(id)) { rm.push(id); p.known.delete(id); }
-        const ev = z.events.filter((v) => (v.x - p.x) ** 2 + (v.y - p.y) ** 2 <= (VIEW_R + 4) ** 2);
-        p.send({ t: 'snap', tick: this.tick, me: this.me(p), add, rm, ev });
-        if (p.dirtyInv) { p.dirtyInv = false; p.send({ t: 'inv', items: p.c.inv, eq: p.c.eq }); }
-        if (p.dirtyQuests) { p.dirtyQuests = false; p.send({ t: 'quests', list: p.questList() }); }
+    for (const p of this.players.values()) {
+      const z = p.zone!; const add: WireEnt[] = [], seen = new Set<number>();
+      for (const e of z.query(p.x, p.y, VIEW_R)) {
+        seen.add(e.id); if (p.known.get(e.id) !== e.ver) { p.known.set(e.id, e.ver); add.push(this.wire(e)); }
       }
-      z.events.length = 0;
+      const rm: number[] = []; for (const id of p.known.keys()) if (!seen.has(id)) { rm.push(id); p.known.delete(id); }
+      const ev = z.events.filter((x) => Math.hypot(x.x - p.x, x.y - p.y) <= VIEW_R + 4).map((x) => x.ev as Ev);
+      p.send({ t: 'snap', tick: this.tick, me: this.me(p), add, rm, ev });
+      if (p.invDirty) { p.invDirty = false; p.send({ t: 'inv', items: p.c.inv }); }
     }
   }
+  broadcast(m: S2C) { for (const p of this.players.values()) p.send(m); }
 }

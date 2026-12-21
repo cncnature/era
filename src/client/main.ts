@@ -1,344 +1,331 @@
-import { generateMap, moveWithCollision, type GameMap, type ZoneDef } from '../shared/mapgen';
-import { T, PLAYER_SPEED, PLAYER_RADIUS, TICK_MS, INV_SLOTS } from '../shared/constants';
-import { hash2 } from '../shared/rng';
-import type { S2C, C2S, Me, WireEnt, ItemStack, EraInfo, Ev } from '../shared/protocol';
-import type { ItemDef, MonsterDef, NpcDef, NodeDef, QuestDef, RecipeDef, SkillDef, EraDef } from '../shared/content';
+import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type { S2C, C2S, Me, WireEnt, Ev } from '../shared/protocol';
+import type { ModelDef, SkillDef, ItemDef, ClassDef } from '../shared/content';
+import type { ZoneDef } from '../shared/mapgen';
+import { buildWorld, type World } from './world';
+import { Actor, Effects, loadModel } from './actors';
 
-const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const TS = 40; // 화면 타일 크기(px)
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const C: { models: Record<string, ModelDef>; skills: Map<string, SkillDef>; items: Map<string, ItemDef>; zones: Map<string, ZoneDef>; classes: ClassDef[] } = { models: {}, skills: new Map(), items: new Map(), zones: new Map(), classes: [] };
 
-// ---------- 에셋: AI 생성물(assets/ai) → Reldens(MIT) → 이모지 순 ----------
-const imgCache = new Map<string, HTMLImageElement | null>();
-function img(path: string): HTMLImageElement | null {
-  if (imgCache.has(path)) { const i = imgCache.get(path)!; return i && i.complete && i.naturalWidth ? i : null; }
-  imgCache.set(path, null);
-  const i = new Image(); i.onload = () => imgCache.set(path, i); i.onerror = () => imgCache.set(path, null); i.src = path;
-  return null;
+// ---------- 렌더러 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
+$('game').prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xa8b4c8, 0.012);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 800);
+const sky = new Sky(); sky.scale.setScalar(4500); scene.add(sky);
+const hemi = new THREE.HemisphereLight(0xc8dcff, 0x40342a, 0.7); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe0b8, 2.8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 140 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.45, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+function setLight(def: ZoneDef) {
+  const L = def.light ?? { sun: 40, fog: 0.012, tint: '#ffe0b8' };
+  const p = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.sun), THREE.MathUtils.degToRad(210));
+  const u = sky.material.uniforms; u.turbidity.value = L.sun < 15 ? 12 : 5; u.rayleigh.value = L.sun < 15 ? 0.6 : 2; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.82; u.sunPosition.value.copy(p);
+  sun.position.copy(p).multiplyScalar(80); sun.color.set(L.tint); sun.intensity = L.sun < 15 ? 1.4 : 2.4; hemi.intensity = L.sun < 15 ? 0.85 : 0.55; hemi.color.set(L.sun < 15 ? 0x8aa0d8 : 0xc8dcff);
+  (scene.fog as THREE.FogExp2).density = L.fog; (scene.fog as THREE.FogExp2).color.set(L.sun < 15 ? 0x2a3040 : 0xa8b4c8);
+  const env = new THREE.Scene(); env.add(sky.clone()); scene.environment = pmrem.fromScene(env).texture; scene.environmentIntensity = 0.4;
 }
-const R = '/assets/third_party/reldens';
-const ITEM_PNG: Record<string, string> = { stone_pick: 'axe', wood: 'branch', copper_ore: 'ore', iron_ore: 'ore', tin_ore: 'ore', flint_spear: 'spear', hide_armor: 'wooden_shield', poultice: 'heal_potion_20' };
-function itemImg(id: string) { return img(`/assets/ai/images/${id}.png`) ?? (ITEM_PNG[id] ? img(`${R}/items/${ITEM_PNG[id]}.png`) : null); }
 
 // ---------- 상태 ----------
-interface CEnt extends WireEnt { buf: { t: number; x: number; y: number }[]; rx: number; ry: number; face: number; moving: number }
-let C: { items: Map<string, ItemDef>; monsters: Map<string, MonsterDef>; npcs: Map<string, NpcDef>; nodes: Map<string, NodeDef>; quests: Map<string, QuestDef>; recipes: RecipeDef[]; skills: SkillDef[]; eras: EraDef[]; zones: ZoneDef[] };
-let ws: WebSocket | null = null;
-let me: Me | null = null, myId = 0, map: GameMap | null = null, zoneName = '';
-let px = 0, py = 0;                                // 예측 위치
-let inv: (ItemStack | null)[] = [], eq = { weapon: null as string | null, armor: null as string | null, tool: null as string | null };
-let quests: { id: string; state: string; prog: number }[] = [];
-let era: EraInfo | null = null;
-const ents = new Map<number, CEnt>();
-const floaters: { x: number; y: number; t: number; s: string; c: string }[] = [];
-let target = 0, seq = 0, mx = 0, my = 0, rtt = 50, myFace = 0, myMoving = 0;
-const keys = new Set<string>();
-const joy = { x: 0, y: 0 };
-const cds = new Map<string, number>();
-let dialogNpc: any = null;
+let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number } | null)[] = [];
+const actors = new Map<number, Actor>(); const fx = new Effects(scene);
+let serverDt = 0; const INTERP = 110; let dialog: Extract<S2C, { t: 'dialog' }> | null = null;
+const send = (m: C2S) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+const tagsEl = $('tags');
 
-const send = (m: C2S) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-const iname = (id: string) => C.items.get(id)?.name ?? id;
-const iicon = (id: string, size = 32) => { const i = itemImg(id); return i ? `<img src="${i.src}" width="${size}" height="${size}" style="image-rendering:pixelated">` : (C.items.get(id)?.icon ?? '?'); };
+// ---------- 카메라(오른쪽 드래그 회전, 휠 확대) ----------
+const cam = { yaw: Math.PI * 0.25, pitch: 0.62, dist: 12 };
+let rdrag = false, lx = 0, ly = 0;
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('pointerdown', (e) => { if (e.button === 2) { rdrag = true; lx = e.clientX; ly = e.clientY; } });
+addEventListener('pointerup', (e) => { if (e.button === 2) rdrag = false; });
+addEventListener('pointermove', (e) => { if (!rdrag) return; cam.yaw -= (e.clientX - lx) * 0.006; cam.pitch = Math.min(1.35, Math.max(0.15, cam.pitch + (e.clientY - ly) * 0.005)); lx = e.clientX; ly = e.clientY; });
+renderer.domElement.addEventListener('wheel', (e) => { cam.dist = Math.min(30, Math.max(4, cam.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
 
-async function loadContent() {
-  const j = async (f: string) => (await fetch(`/content/${f}.json`)).json();
-  const [items, monsters, npcs, nodes, quests, recipes, skills, eras, zones] = await Promise.all(['items', 'monsters', 'npcs', 'nodes', 'quests', 'recipes', 'skills', 'eras', 'zones'].map(j));
-  const mk = <T extends { id: string }>(a: T[]) => new Map(a.map((x) => [x.id, x]));
-  C = { items: mk(items), monsters: mk(monsters), npcs: mk(npcs), nodes: mk(nodes.defs), quests: mk(quests), recipes, skills, eras, zones };
-}
-
-// ---------- 접속 ----------
-function connect(create: boolean) {
-  const name = ($('u') as HTMLInputElement).value.trim(), pass = ($('p') as HTMLInputElement).value;
-  $('err').textContent = '';
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => send({ t: 'login', name, pass, create });
-  ws.onmessage = (ev) => onMsg(JSON.parse(ev.data) as S2C);
-  ws.onclose = () => { if (me) { me = null; $('login').classList.remove('hidden'); $('err').textContent = '연결이 끊어졌습니다.'; } };
-}
-function setZone(z: { id: string; name: string }) {
-  const def = C.zones.find((q) => q.id === z.id)!; map = generateMap(def); zoneName = z.name; ents.clear(); target = 0;
-}
-function onMsg(m: S2C) {
-  switch (m.t) {
-    case 'err': $('err').textContent = m.msg; if (!me) ws?.close(); break;
-    case 'welcome':
-      myId = m.id; me = m.me; setZone(m.zone); px = me.x; py = me.y; era = m.era;
-      for (const id of ['login']) $(id).classList.add('hidden');
-      for (const id of ['hud', 'era', 'chat', 'help']) $(id).classList.remove('hidden');
-      if (!touchDevice) $('hotbar').classList.remove('hidden');
-      renderHotbar(); renderEra(); setInterval(() => send({ t: 'ping', c: performance.now() }), 2000); break;
-    case 'zone': me = m.me; setZone(m.zone); px = me.x; py = me.y; break;
-    case 'pong': rtt = rtt * 0.7 + (performance.now() - m.c) * 0.3; break;
-    case 'snap': onSnap(m); break;
-    case 'inv': inv = m.items; eq = m.eq; if (!$('inv').classList.contains('hidden')) renderInv(); if (!$('side').classList.contains('hidden')) renderSide(); break;
-    case 'quests': quests = m.list; if (!$('side').classList.contains('hidden')) renderSide(); break;
-    case 'chat': addChat(m.ch, `${m.ch === 'sys' ? '' : m.from + ': '}${m.msg}`); break;
-    case 'log': addChat('log', m.msg); break;
-    case 'era': era = m.era; renderEra(); break;
-    case 'dialog': dialogNpc = m; renderDialog(); break;
-  }
-}
-function onSnap(m: Extract<S2C, { t: 'snap' }>) {
-  const now = performance.now();
-  me = m.me;
-  for (const e of m.add) {
-    let c = ents.get(e.id);
-    if (!c) { c = { ...e, buf: [], rx: e.x, ry: e.y, face: 0, moving: 0 }; ents.set(e.id, c); }
-    else { const dx = e.x - c.x, dy = e.y - c.y; if (Math.hypot(dx, dy) > 0.01) { c.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); c.moving = now; } Object.assign(c, e); }
-    c.buf.push({ t: now, x: e.x, y: e.y }); if (c.buf.length > 6) c.buf.shift();
-  }
-  for (const id of m.rm) ents.delete(id);
-  for (const v of m.ev) {
-    const colors: Record<string, string> = { dmg: v.id === myId ? '#ff6b6b' : '#ffe066', heal: '#6bff8a', lvl: '#6bd0ff', miss: '#aaa', fx: '#fff' };
-    floaters.push({ x: v.x, y: v.y, t: now, s: v.k === 'lvl' ? `레벨 ${v.v}!` : v.k === 'heal' ? '+HP' : String(v.v ?? ''), c: colors[v.k] ?? '#fff' });
-  }
-  // 예측 보정: 서버 위치를 (왕복지연/2)만큼 앞당겨 비교해 부드럽게 맞춘다.
-  const l = Math.hypot(mx, my) || 1, ahead = (rtt / 2 + 50) / 1000;
-  const ax = m.me.x + (mx / l) * PLAYER_SPEED * ahead * (mx || my ? 1 : 0), ay = m.me.y + (my / l) * PLAYER_SPEED * ahead * (mx || my ? 1 : 0);
-  const ex = ax - px, ey = ay - py, e = Math.hypot(ex, ey);
-  if (e > 2.5 || (!mx && !my && e > 0.05)) { px = m.me.x; py = m.me.y; } else if (e > 0.02) { px += ex * 0.15; py += ey * 0.15; }
-  updateHud();
-}
-
-// ---------- 입력 ----------
-function readInput() {
-  const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-  const ky = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-  const nx = kx || joy.x, ny = ky || joy.y;
-  if (nx !== mx || ny !== my) { mx = nx; my = ny; send({ t: 'in', seq: ++seq, mx, my }); }
-}
-const typing = () => document.activeElement?.tagName === 'INPUT';
-addEventListener('keydown', (e) => {
-  if (!me) return;
-  const k = e.key.toLowerCase();
-  if (typing()) { if (k === 'enter') submitChat(); if (k === 'escape') (document.activeElement as HTMLElement).blur(); return; }
-  if (k === 'enter') { $('ci').focus(); e.preventDefault(); return; }
-  keys.add(k);
-  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-  if (k === ' ') attackNearest();
-  if (k === 'e') interactNearest();
-  if (k === 'i') togglePanel('inv'); if (k === 'c') togglePanel('side', 'craft'); if (k === 'q') togglePanel('side', 'quest');
-  if (k === 'escape') { $('dialog').classList.add('hidden'); }
-  const si = '123'.indexOf(k); if (si >= 0) useSkill(si);
-});
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
-function submitChat() {
-  const i = $('ci') as HTMLInputElement; let s = i.value.trim(); i.value = ''; i.blur(); if (!s) return;
-  if (s.startsWith('/g ')) send({ t: 'chat', ch: 'global', msg: s.slice(3) });
-  else if (s.startsWith('/w ')) { const r = s.slice(3); const sp = r.indexOf(' '); if (sp > 0) send({ t: 'chat', ch: 'whisper', to: r.slice(0, sp), msg: r.slice(sp + 1) }); }
-  else send({ t: 'chat', ch: 'say', msg: s });
-}
-const cv = $('g') as HTMLCanvasElement, ctx = cv.getContext('2d')!;
-function toWorld(sx: number, sy: number) { return { x: px + (sx - cv.width / 2) / TS, y: py + (sy - cv.height / 2) / TS }; }
-cv.addEventListener('mousedown', (e) => {
-  if (!me) return; const w = toWorld(e.offsetX * (cv.width / cv.clientWidth), e.offsetY * (cv.height / cv.clientHeight));
-  let best: CEnt | null = null, bd = 1.1;
-  for (const c of ents.values()) { const d = Math.hypot(c.rx - w.x, c.ry - w.y); if (d < bd && c.k !== 'p') { bd = d; best = c; } }
-  if (!best) { target = 0; send({ t: 'target', id: null }); return; }
-  if (best.k === 'm') { target = best.id; send({ t: 'target', id: best.id }); }
-  else { const d = Math.hypot(best.x - px, best.y - py); if (d <= 2.8) send({ t: 'interact', id: best.id }); else addChat('log', '더 가까이 가세요.'); }
-});
-function nearest(pred: (c: CEnt) => boolean, maxD: number) {
-  let best: CEnt | null = null, bd = maxD;
-  for (const c of ents.values()) if (pred(c)) { const d = Math.hypot(c.x - px, c.y - py); if (d < bd) { bd = d; best = c; } }
+// ---------- 클릭: 땅 = 이동, 대상 = 선택 → 다시 클릭 = 공격/대화/줍기 ----------
+const ray = new THREE.Raycaster(); const mouse = new THREE.Vector2();
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 32), new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, depthWrite: false })); marker.rotation.x = -Math.PI / 2; marker.visible = false; scene.add(marker); let markerT = 0;
+const selRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.95, 48), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.9, depthWrite: false })); selRing.rotation.x = -Math.PI / 2; selRing.visible = false; scene.add(selRing);
+function pickActor(cx: number, cy: number): Actor | null {
+  // 화면상 거리로 고른다(작은 대상도 쉽게 누르도록)
+  let best: Actor | null = null, bd = 1e9; const v = new THREE.Vector3();
+  for (const a of actors.values()) { if (a.data.id === myId) continue;
+    const hgt = Math.max(0.5, a.height()); for (const f of [0.3, 0.7]) { v.set(a.x, a.root.position.y + hgt * f, a.y).project(camera); if (v.z > 1) continue;
+      const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight; const d = Math.hypot(sx - cx, sy - cy); const lim = 26 + hgt * 900 / Math.max(4, camera.position.distanceTo(a.root.position));
+      if (d < lim && d < bd) { bd = d; best = a; } } }
   return best;
 }
-function attackNearest() { const t = nearest((c) => c.k === 'm', 8); if (t) { target = t.id; send({ t: 'target', id: t.id }); } }
-function interactNearest() {
-  const t = nearest((c) => c.k === 'i', 2.8) ?? nearest((c) => c.k === 'n', 2.8) ?? nearest((c) => c.k === 'r' && !((c.f ?? 0) & 4), 2.8);
-  if (t) send({ t: 'interact', id: t.id }); else addChat('log', '근처에 상호작용할 대상이 없습니다.');
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !world || !me) return;
+  const a = pickActor(e.clientX, e.clientY);
+  if (a) {
+    if (me.target === a.data.id || a.data.k === 'd') act(a); else { send({ t: 'target', id: a.data.id }); me.target = a.data.id; }
+    return;
+  }
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObject(world.ground, false)[0]; if (!hit) return;
+  send({ t: 'move', x: hit.point.x, y: hit.point.z }); marker.position.copy(hit.point).setY(hit.point.y + 0.06); marker.visible = true; markerT = performance.now();
+});
+function act(a: Actor) {
+  const k = a.data.k;
+  if (k === 'm' && a.data.st !== 'dead') send({ t: 'attack', id: a.data.id });
+  else if (k === 'n') send({ t: 'talk', id: a.data.id });
+  else if (k === 'd') send({ t: 'pickup', id: a.data.id });
 }
-function useSkill(i: number) {
-  const sk = C.skills[i]; if (!sk || !me || me.lv < sk.lv) return;
-  if (performance.now() < (cds.get(sk.id) ?? 0)) return;
-  cds.set(sk.id, performance.now() + sk.cd * 1000); send({ t: 'skill', id: sk.id, target: target || undefined });
+
+// ---------- 단축키 ----------
+let slots: { kind: 'skill' | 'item' | 'act'; id: string }[] = [];
+function buildSlots() {
+  const sk = me?.skills ?? [];
+  slots = [{ kind: 'act', id: 'attack' }, ...sk.map((id) => ({ kind: 'skill' as const, id })), { kind: 'act', id: 'pickup' }, { kind: 'act', id: 'sit' }];
+  while (slots.length < 9) slots.push({ kind: 'act', id: '' });
+  slots.push({ kind: 'item', id: 'hp_potion' }, { kind: 'item', id: 'greater_hp_potion' }, { kind: 'item', id: 'mp_potion' });
+  $('bar').innerHTML = slots.map((s, i) => `<div class="sl" data-i="${i}"><div class="ic"></div><div class="cd"></div><div class="k">${i < 9 ? 'F' + (i + 1) : 'F' + (i + 1)}</div><div class="n"></div></div>`).join('');
+  $('bar').querySelectorAll<HTMLElement>('.sl').forEach((el) => el.onclick = () => useSlot(+el.dataset.i!));
+  renderSlots();
 }
+const ACT_ICON: Record<string, [string, string, string]> = { attack: ['⚔', '#8a2a20', '공격 (대상에게)'], pickup: ['🖐', '#6a5a2a', '줍기 (Z)'], sit: ['🧘', '#2a4a6a', '앉기/서기 (X) — 회복 3배'] };
+function renderSlots() {
+  $('bar').querySelectorAll<HTMLElement>('.sl').forEach((el, i) => {
+    const s = slots[i]; const ic = el.querySelector<HTMLElement>('.ic')!, n = el.querySelector<HTMLElement>('.n')!;
+    if (s.kind === 'skill') { const d = C.skills.get(s.id)!; ic.textContent = d.icon; ic.style.background = `radial-gradient(circle at 35% 30%, ${d.color}, #120c08)`; el.title = `${d.name} — ${d.desc} (MP ${d.mp})`; n.textContent = ''; }
+    else if (s.kind === 'item') { const d = C.items.get(s.id)!; const c = inv.reduce((a, x) => a + (x && x.id === s.id ? x.n : 0), 0); ic.textContent = d.icon; ic.style.background = 'radial-gradient(circle at 35% 30%, #4a3a2a, #120c08)'; n.textContent = c ? String(c) : ''; el.title = d.name; el.classList.toggle('empty', !c); }
+    else if (ACT_ICON[s.id]) { const [i2, c2, t2] = ACT_ICON[s.id]; ic.textContent = i2; ic.style.background = `radial-gradient(circle at 35% 30%, ${c2}, #120c08)`; el.title = t2; }
+    else { ic.textContent = ''; ic.style.background = 'none'; }
+  });
+}
+function useSlot(i: number) {
+  const s = slots[i]; if (!s || !me) return;
+  if (s.kind === 'skill') send({ t: 'skill', id: s.id });
+  else if (s.kind === 'item') { const k = inv.findIndex((x) => x && x.id === s.id); if (k >= 0) send({ t: 'use', slot: k }); }
+  else if (s.id === 'attack' && me.target) { const a = actors.get(me.target); if (a) act(a); }
+  else if (s.id === 'pickup') send({ t: 'pickup', id: 0 });
+  else if (s.id === 'sit') send({ t: 'sit' });
+}
+addEventListener('keydown', (e) => {
+  if (!me) return; const inChat = document.activeElement === $('chatin');
+  if (e.key === 'Enter') { if (inChat) { const v = ($('chatin') as HTMLInputElement).value.trim(); if (v) send({ t: 'chat', msg: v }); ($('chatin') as HTMLInputElement).value = ''; ($('chatin') as HTMLInputElement).blur(); } else $('chatin').focus(); e.preventDefault(); return; }
+  if (inChat) return;
+  const f = /^F(\d{1,2})$/.exec(e.key); if (f) { e.preventDefault(); useSlot(+f[1] - 1); return; }
+  if (/^[1-9]$/.test(e.key)) { useSlot(+e.key - 1); return; }
+  if (e.key === '0' || e.key === '-' || e.key === '=') { useSlot({ '0': 9, '-': 10, '=': 11 }[e.key]!); return; }
+  const k = e.key.toLowerCase();
+  if (k === 'escape') { if (dialog || !$('inv').hidden || !$('credits').hidden) { closeDialog(); $('inv').hidden = true; $('credits').hidden = true; } else send({ t: 'target', id: 0 }); }
+  if (k === 'i' || k === 'tab') { e.preventDefault(); $('inv').hidden = !$('inv').hidden; renderInv(); }
+  if (k === 'x') send({ t: 'sit' }); if (k === 'z') send({ t: 'pickup', id: 0 }); if (k === 's') send({ t: 'stop' });
+  if (k === 'f') useSlot(0);
+  if (k === 'q') cam.yaw += 0.25; if (k === 'e') cam.yaw -= 0.25;
+});
 
 // ---------- UI ----------
-function addChat(ch: string, s: string) {
-  const d = document.createElement('div'); d.className = 'c-' + ch; d.textContent = s; const l = $('clog'); l.appendChild(d);
-  while (l.children.length > 80) l.firstChild!.remove(); l.scrollTop = l.scrollHeight;
+function chat(ch: string, from: string, msg: string) {
+  const d = document.createElement('div'); d.className = 'c-' + ch; d.innerHTML = (from ? `<b>${esc(from)}</b>: ` : '') + esc(msg);
+  const log = $('log'); log.appendChild(d); while (log.children.length > 80) log.firstChild!.remove(); log.scrollTop = 1e9;
 }
-function updateHud() {
-  if (!me) return; const p = (a: number, b: number) => Math.max(0, Math.min(100, (a / b) * 100));
-  $('hud').innerHTML = `<b>${esc(zoneName)}</b> · Lv.${me.lv} · 🐚 ${me.shells}
-    <div class="bar"><i style="width:${p(me.hp, me.mh)}%;background:#c33"></i><span>HP ${Math.ceil(me.hp)}/${me.mh}</span></div>
-    <div class="bar"><i style="width:${p(me.xp, me.xn)}%;background:#3a8"></i><span>XP ${me.xp}/${me.xn}</span></div>
-    ${me.hp <= 0 ? '<button onclick="window.__respawn()">마을에서 부활</button>' : ''}`;
+function sysMsg(t: string) { const s = $('sys'); s.textContent = t; s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); }
+function bar(id: string, v: number, max: number, label: string) { const el = $(id); (el.firstElementChild as HTMLElement).style.width = `${Math.max(0, Math.min(100, (100 * v) / Math.max(1, max)))}%`; (el.lastElementChild as HTMLElement).textContent = label; }
+function renderMe() {
+  if (!me) return;
+  $('st-name').textContent = me.name; $('st-cls').textContent = `Lv.${me.lv} · ${me.clsName}`;
+  bar('b-cp', me.cp, me.maxCp, `CP ${me.cp} / ${me.maxCp}`); bar('b-hp', me.hp, me.maxHp, `HP ${me.hp} / ${me.maxHp}`); bar('b-mp', me.mp, me.maxMp, `MP ${me.mp} / ${me.maxMp}`);
+  bar('b-xp', me.exp, me.next, `${((100 * me.exp) / me.next).toFixed(2)}%`);
+  $('adena').textContent = me.adena.toLocaleString();
+  $('buffs').innerHTML = me.buffs.map((b) => `<span title="${esc(b.name)}">${esc(b.name)} ${Math.ceil(b.left / 1000)}s</span>`).join('');
+  // 대상 창
+  const t = me.target ? actors.get(me.target) : null;
+  $('tg').hidden = !t;
+  if (t) { $('tg-name').textContent = t.data.name; $('tg-lv').textContent = t.data.k === 'm' ? `Lv.${t.data.lv}` : t.data.k === 'n' ? t.data.title ?? '' : t.data.k === 'p' ? `Lv.${t.data.lv}` : '';
+    $('tg-name').style.color = t.data.k === 'm' ? (t.data.lv > me.lv + 3 ? '#ff5a4a' : t.data.lv < me.lv - 5 ? '#9ab0c0' : '#ffd08a') : t.data.k === 'n' ? '#9ef08f' : '#8fd2ff';
+    bar('b-tg', t.data.hp, 100, t.data.st === 'dead' ? '쓰러짐' : `${t.data.hp}%`); }
+  // 시전 막대
+  $('castbar').hidden = !me.cast;
+  if (me.cast) { const sk = C.skills.get(me.cast.skill); (($('castbar').firstElementChild) as HTMLElement).style.width = `${100 * (1 - me.cast.end / me.cast.total)}%`; ($('castbar').lastElementChild as HTMLElement).textContent = sk?.name ?? ''; }
+  // 재사용 대기
+  $('bar').querySelectorAll<HTMLElement>('.sl').forEach((el, i) => { const s = slots[i]; const cd = s ? me!.cd[s.id] : 0; const tot = s?.kind === 'skill' ? C.skills.get(s.id)!.reuse : s?.kind === 'item' ? (C.items.get(s.id)?.use?.cd ?? 1) : 1;
+    (el.querySelector('.cd') as HTMLElement).style.setProperty('--p', cd ? `${Math.min(100, (100 * cd) / tot)}%` : '0%'); });
 }
-(window as any).__respawn = () => send({ t: 'respawn' });
-function renderEra() {
-  if (!era) return; const pct = era.next ? Math.min(100, ((era.points - C.eras[era.id].goal) / (era.next - C.eras[era.id].goal)) * 100) : 100;
-  $('era').innerHTML = `<b>🌍 ${esc(era.name)} 시대</b> ${era.next ? `· 다음까지 ${era.points}/${era.next}` : '· 최고 시대'}
-    <div class="bar"><i style="width:${pct}%;background:#d9a441"></i></div>
-    <div style="font-size:11px;color:#bbb">${era.top.map((t) => `${esc(t.name)} ${t.pts}`).join(' · ') || '석상에 재료를 바쳐 시대를 앞당기세요'}</div>`;
-}
-function renderHotbar() {
-  $('hotbar').innerHTML = C.skills.map((s, i) => { const left = Math.max(0, ((cds.get(s.id) ?? 0) - performance.now()) / 1000); const locked = (me?.lv ?? 1) < s.lv;
-    return `<div class="slot" title="${s.name} (Lv.${s.lv}, ${s.cd}초)"><span class="k">${i + 1}</span>${s.icon}${locked ? `<div class="cd">Lv${s.lv}</div>` : left > 0 ? `<div class="cd">${left.toFixed(0)}</div>` : ''}</div>`; }).join('');
-}
-setInterval(() => { if (me) renderHotbar(); }, 250);
-function togglePanel(id: string, tab?: string) {
-  const el = $(id);
-  if (id === 'side') { if (!el.classList.contains('hidden') && sideTab === tab) { el.classList.add('hidden'); return; } sideTab = tab!; el.classList.remove('hidden'); $('inv').classList.add('hidden'); renderSide(); }
-  else { if (!el.classList.contains('hidden')) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); $('side').classList.add('hidden'); renderInv(); }
-}
-let sideTab = 'craft';
 function renderInv() {
-  const eqRow = (k: 'weapon' | 'armor' | 'tool', label: string) => `<div class="slot" title="${label}${eq[k] ? ': ' + iname(eq[k]!) : ''}" onclick="window.__unequip('${k}')">${eq[k] ? iicon(eq[k]!, 30) : `<small style="position:static;color:#777">${label}</small>`}</div>`;
-  $('inv').innerHTML = `<b>가방</b> <span style="color:#aaa">· 클릭: 사용/장착 · 우클릭: 버리기</span>
-    <div style="display:flex;gap:6px;margin:8px 0">${eqRow('weapon', '무기')}${eqRow('armor', '방어구')}${eqRow('tool', '도구')}
-    <div style="font-size:12px;color:#ccc;margin-left:6px">공격 ${Math.round(2 + (me?.lv ?? 1) * 1.6 + (C.items.get(eq.weapon ?? '')?.atk ?? 0))} · 방어 ${Math.round((me?.lv ?? 1) * 0.8 + (C.items.get(eq.armor ?? '')?.def ?? 0))}</div></div>
-    <div id="grid">${Array.from({ length: INV_SLOTS }, (_, i) => { const s = inv[i]; return `<div class="slot" data-i="${i}" onclick="window.__use(${i})" oncontextmenu="window.__drop(${i});return false" data-tip="${s ? esc(iname(s.id)) : ''}">${s ? iicon(s.id, 30) + (s.q > 1 ? `<small>${s.q}</small>` : '') : ''}</div>`; }).join('')}</div>`;
+  $('inv-grid').innerHTML = inv.map((s, i) => { if (!s) return '<div class="cell"></div>'; const d = C.items.get(s.id)!;
+    return `<div class="cell" data-i="${i}" title="${esc(d.name)} — ${esc(d.desc)}"><span>${d.icon}</span>${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }).join('');
+  $('inv-grid').querySelectorAll<HTMLElement>('.cell[data-i]').forEach((el) => {
+    el.ondblclick = () => send({ t: 'use', slot: +el.dataset.i! });
+    el.oncontextmenu = (e) => { e.preventDefault(); if (dialog?.shop) { const s = inv[+el.dataset.i!]; if (s) send({ t: 'sell', npc: dialog.npc, slot: +el.dataset.i!, n: s.n }); } };
+  });
+  $('inv-adena').textContent = (me?.adena ?? 0).toLocaleString();
 }
-(window as any).__use = (i: number) => { const s = inv[i]; if (!s) return; if ($('dialog').classList.contains('hidden') || !dialogNpc?.monument) send({ t: 'use', slot: i }); else send({ t: 'donate', slot: i, qty: 99 }); };
-(window as any).__drop = (i: number) => send({ t: 'drop', slot: i });
-(window as any).__unequip = (k: string) => send({ t: 'unequip', slot: k as any });
-function renderSide() {
-  const el = $('side');
-  if (sideTab === 'craft') {
-    const e = era?.id ?? 0;
-    el.innerHTML = `<b>제작</b> <span style="color:#aaa">(재료는 가방에서 사용)</span>` + C.recipes.map((r) => {
-      const ok = r.era <= e && r.in.every((i) => inv.reduce((n, s) => n + (s?.id === i.item ? s.q : 0), 0) >= i.q);
-      return `<div class="row"><span>${iicon(r.out, 22)} ${esc(iname(r.out))}<br><small style="color:#aaa">${r.in.map((i) => `${esc(iname(i.item))}×${i.q}`).join(', ')}${r.era > e ? ` · ${esc(C.eras[r.era].name)} 시대` : ''}</small></span><button ${ok ? '' : 'disabled'} onclick="window.__craft('${r.id}')">제작</button></div>`; }).join('');
-  } else {
-    el.innerHTML = `<b>퀘스트</b>` + (quests.filter((q) => q.state !== 'done').map((q) => { const d = C.quests.get(q.id)!; return `<div class="row"><span><b>${esc(d.title)}</b> ${q.state === 'ready' ? '✅ 완료 가능' : ''}<br><small style="color:#aaa">${esc(d.desc)} (${q.prog}/${d.count})</small></span></div>`; }).join('') || '<div style="color:#aaa;margin-top:6px">진행 중인 퀘스트가 없습니다. 장로 우가에게 말을 걸어보세요.</div>');
+function openDialog(d: Extract<S2C, { t: 'dialog' }>) {
+  dialog = d; $('dlg').hidden = false; $('dlg-name').textContent = `${d.name} — ${d.title}`; $('dlg-text').textContent = d.text;
+  let h = '';
+  if (d.shop) h += `<div class="sub">상점 · 가방(I)의 물건을 우클릭하면 판매</div>` + d.shop.map((s) => { const it = C.items.get(s.item)!; return `<div class="row"><span>${it.icon} ${esc(it.name)}</span><span class="pr">${s.price.toLocaleString()} 아데나</span><button data-buy="${s.item}" data-n="1">1개</button><button data-buy="${s.item}" data-n="10">10개</button></div>`; }).join('');
+  if (d.teleports) h += `<div class="sub">순간이동</div>` + d.teleports.map((t, i) => `<div class="row"><span>🌀 ${esc(t.label)}</span><span class="pr">${t.price ? t.price.toLocaleString() + ' 아데나' : '무료'}</span><button data-tp="${i}">이동</button></div>`).join('');
+  $('dlg-body').innerHTML = h;
+  $('dlg-body').querySelectorAll<HTMLButtonElement>('button[data-buy]').forEach((b) => b.onclick = () => send({ t: 'buy', npc: d.npc, item: b.dataset.buy!, n: +b.dataset.n! }));
+  $('dlg-body').querySelectorAll<HTMLButtonElement>('button[data-tp]').forEach((b) => b.onclick = () => { send({ t: 'teleport', npc: d.npc, idx: +b.dataset.tp! }); closeDialog(); });
+  if (d.shop) { $('inv').hidden = false; renderInv(); }
+}
+function closeDialog() { dialog = null; $('dlg').hidden = true; }
+$('dlg-x').onclick = closeDialog; $('inv-x').onclick = () => ($('inv').hidden = true);
+$('btn-inv').onclick = () => { $('inv').hidden = !$('inv').hidden; renderInv(); };
+$('btn-cred').onclick = async () => { $('credits').hidden = !$('credits').hidden; if (!$('credits').hidden) $('credits-body').textContent = await (await fetch('/assets/models/CREDITS.md')).text(); };
+$('credits-x').onclick = () => ($('credits').hidden = true);
+$('respawn').onclick = () => { send({ t: 'respawn' }); $('death').hidden = true; };
+
+// ---------- 미니맵 ----------
+const mm = $<HTMLCanvasElement>('mm'), mmg = mm.getContext('2d')!; let mmBase: HTMLCanvasElement | null = null;
+function buildMinimap() {
+  if (!world) return; const { w, h, tiles } = world.map; const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; const img = g.createImageData(w, h);
+  const pal = [[70, 96, 50], [118, 98, 72], [190, 176, 130], [44, 84, 110], [34, 60, 34], [70, 66, 60], [150, 144, 132], [120, 70, 50], [100, 96, 90]];
+  for (let i = 0; i < w * h; i++) { const p = pal[tiles[i]] ?? pal[0]; img.data.set([p[0], p[1], p[2], 255], i * 4); }
+  g.putImageData(img, 0, 0); mmBase = c;
+}
+function drawMinimap() {
+  if (!mmBase || !me || !world) return; const pl = actors.get(myId); if (!pl) return; const S = mm.width, zoom = 2.2, R = S / 2;
+  mmg.save(); mmg.clearRect(0, 0, S, S); mmg.beginPath(); mmg.arc(R, R, R, 0, 7); mmg.clip(); mmg.fillStyle = '#111'; mmg.fillRect(0, 0, S, S);
+  mmg.translate(R, R); mmg.rotate(cam.yaw + Math.PI); mmg.scale(zoom, zoom); mmg.translate(-pl.x, -pl.y); mmg.imageSmoothingEnabled = false; mmg.drawImage(mmBase, 0, 0);
+  for (const a of actors.values()) { if (a.data.st === 'dead' || a === pl) continue; mmg.fillStyle = a.data.k === 'm' ? (a.data.boss ? '#ff40ff' : '#ff4a3a') : a.data.k === 'n' ? '#7cff6a' : a.data.k === 'p' ? '#6ac8ff' : '#ffd34a'; mmg.beginPath(); mmg.arc(a.x, a.y, a.data.boss ? 2 : 1.1, 0, 7); mmg.fill(); }
+  for (const p of world.def.portals) { mmg.strokeStyle = '#8fd0ff'; mmg.lineWidth = 0.6; mmg.beginPath(); mmg.arc(p.x, p.y, 2, 0, 7); mmg.stroke(); }
+  mmg.restore(); mmg.fillStyle = '#fff'; mmg.beginPath(); mmg.moveTo(R, R - 6); mmg.lineTo(R - 4, R + 4); mmg.lineTo(R + 4, R + 4); mmg.fill();
+  $('mapn').textContent = `${world.def.name} (${pl.x.toFixed(0)}, ${pl.y.toFixed(0)})`;
+}
+
+// ---------- 떠오르는 숫자 ----------
+function floatText(a: Actor | undefined, text: string, cls: string) {
+  if (!a) return; const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = text; $('fx').appendChild(d);
+  const t0 = performance.now(), ox = (Math.random() - 0.5) * 40; const v = new THREE.Vector3();
+  const step = () => { const k = (performance.now() - t0) / 1100; if (k >= 1) { d.remove(); return; }
+    v.set(a.x, a.root.position.y + a.height() + 0.3, a.y).project(camera); d.style.transform = `translate(${(v.x + 1) / 2 * innerWidth + ox}px, ${(1 - v.y) / 2 * innerHeight - k * 60}px) translate(-50%,-50%) scale(${k < 0.1 ? 1.6 - k * 6 : 1})`; d.style.opacity = String(1 - Math.max(0, k - 0.6) * 2.5); requestAnimationFrame(step); };
+  step();
+}
+
+// ---------- 소리 ----------
+const audio = { bgm: null as HTMLAudioElement | null, sfx: new Map<string, HTMLAudioElement>(), on: true };
+function bgm(zone: ZoneDef) {
+  const src = `/assets/ai/audio/bgm_${zone.id}.mp3`; const fallback = '/assets/third_party/reldens/audio/reldens-town.mp3';
+  audio.bgm?.pause(); const a = new Audio(src); a.loop = true; a.volume = 0.35; a.onerror = () => { if (a.src.endsWith(fallback)) return; a.src = fallback; a.play().catch(() => {}); }; audio.bgm = a; if (audio.on) a.play().catch(() => {});
+}
+function sfx(name: string, vol = 0.5) { if (!audio.on) return; let a = audio.sfx.get(name); if (!a) { a = new Audio(`/assets/ai/audio/${name}.mp3`); audio.sfx.set(name, a); } const b = a.cloneNode() as HTMLAudioElement; b.volume = vol; b.play().catch(() => {}); }
+$('btn-snd').onclick = () => { audio.on = !audio.on; $('btn-snd').textContent = audio.on ? '🔊' : '🔈'; if (audio.on) audio.bgm?.play().catch(() => {}); else audio.bgm?.pause(); };
+
+// ---------- 네트워크 ----------
+function onEvent(ev: Ev) {
+  const A = (id: number) => actors.get(id);
+  const pos = (id: number) => { const a = A(id); return a ? a.root.position.clone() : new THREE.Vector3(); };
+  switch (ev.k) {
+    case 'swing': { const a = A(ev.a); a?.oneShot('attack', a.data.k === 'p' ? Math.max(1, me?.atkSpd ?? 1) : 1); if (a?.data.k === 'p') sfx('swing', 0.3); break; }
+    case 'dmg': {
+      const t = A(ev.t), a = A(ev.a);
+      if (ev.miss) { floatText(t, '회피', 'miss'); break; }
+      t?.oneShot('hit'); const mine = ev.a === myId, toMe = ev.t === myId;
+      floatText(t, ev.v.toLocaleString(), (ev.crit ? 'crit ' : '') + (toMe ? 'hurt' : mine ? 'mine' : 'other'));
+      if (mine) { chat('dmg', '', `${t?.data.name ?? ''}에게 ${ev.v.toLocaleString()}의 피해${ev.crit ? ' (크리티컬!)' : ''}`); sfx(ev.crit ? 'crit' : 'hit', 0.4); }
+      if (t && !ev.skill && a) fx.particles(t.root.position.clone().setY(t.root.position.y + t.height() * 0.6), ev.crit ? 0xffd060 : 0xff6040, ev.crit ? 30 : 12, 1.2, 1, 380, 0.08);
+      break; }
+    case 'heal': floatText(A(ev.t), '+' + ev.v, 'heal'); break;
+    case 'cast': { const a = A(ev.a); const sk = C.skills.get(ev.skill);
+      a?.oneShot(sk?.anim === 'spin' ? 'spin' : sk?.anim === 'shoot' ? 'shoot' : sk?.anim === 'attack' ? 'attack' : 'cast', sk ? 1 : 1);
+      if (a && (sk?.kind === 'magic' || sk?.kind === 'heal' || sk?.kind === 'buff' || !sk)) fx.ring(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xb05cff, 0.6, 1.3, Math.max(400, ev.ms), 0.05);
+      if (ev.a === myId) sfx('cast', 0.35); break; }
+    case 'fx': { const a = A(ev.a); const sk = C.skills.get(ev.t === ev.a ? '' : ''); void sk;
+      fx.play(ev.fx, pos(ev.a), () => pos(ev.t), a ? a.r : 0); break; }
+    case 'die': { const a = A(ev.id); if (a?.data.k === 'm') sfx('die', 0.4); if (ev.id === myId) { $('death').hidden = false; } break; }
+    case 'lvl': { const a = A(ev.id); if (a) fx.pillar(a.root.position, 0xffd060, 1500); if (ev.id === myId) { sysMsg(`레벨 업! Lv.${ev.lv}`); sfx('levelup', 0.6); } break; }
+    case 'pick': if (ev.by === myId) sfx('pickup', 0.4); break;
   }
 }
-(window as any).__craft = (id: string) => send({ t: 'craft', recipe: id });
-function renderDialog() {
-  const d = dialogNpc; const el = $('dialog'); el.classList.remove('hidden');
-  const qs = d.quests.map((q: any) => `<div class="row"><span><b>${esc(q.title)}</b><br><small style="color:#aaa">${esc(q.desc)}</small></span>
-    ${q.state === 'new' ? `<button onclick="window.__q('accept','${q.id}')">수락</button>` : q.state === 'ready' ? `<button onclick="window.__q('turnin','${q.id}')">완료</button>` : '<small>진행 중</small>'}</div>`).join('');
-  const shop = d.shop ? `<h4>상점</h4>${d.shop.map((s: any) => `<div class="row"><span>${iicon(s.item, 22)} ${esc(iname(s.item))} · 🐚${s.price}</span><button onclick="window.__buy('${s.item}')">구매</button></div>`).join('')}<small style="color:#aaa">판매: 가방을 열고 우클릭 대신 아래 버튼</small><div>${inv.map((s, i) => s ? `<button style="margin:2px;padding:2px 6px" onclick="window.__sell(${i})">${iicon(s.id, 16)}${s.q}</button>` : '').join('')}</div>` : '';
-  const mon = d.monument ? `<h4>시대 헌납</h4><small>가방(I)에서 재료를 클릭하면 바칩니다.</small>` : '';
-  el.innerHTML = `<div class="row"><b>${esc(d.name)}</b><button onclick="document.getElementById('dialog').classList.add('hidden')">닫기</button></div><p>${esc(d.text)}</p>${qs ? '<h4>퀘스트</h4>' + qs : ''}${shop}${mon}`;
-  if (d.monument) { $('inv').classList.remove('hidden'); $('side').classList.add('hidden'); renderInv(); }
+function onMsg(m: S2C) {
+  const now = performance.now();
+  switch (m.t) {
+    case 'err': $('lerr').textContent = m.msg; chat('sys', '', m.msg); break;
+    case 'welcome': myId = m.id; me = m.me; $('login').hidden = true; $('hud').hidden = false; enterZone(m.zone.id); buildSlots(); chat('sys', '', `${m.zone.name}에 들어왔습니다. 땅을 누르면 이동, 몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격합니다.`); break;
+    case 'zone': enterZone(m.zone.id); sysMsg(m.zone.name); break;
+    case 'snap': {
+      serverDt = serverDt ? serverDt * 0.9 + (now - performance.now()) * 0.1 : 0;
+      const prevSkills = me?.skills.join(); me = m.me; if (prevSkills !== me.skills.join()) buildSlots();
+      for (const e of m.add) { let a = actors.get(e.id); if (!a) { a = new Actor(e, C.models, tagsEl); actors.set(e.id, a); scene.add(a.root); a.samples = [{ t: now - 1, x: e.x, y: e.y, r: e.r }]; } a.push(e, now); }
+      for (const id of m.rm) { actors.get(id)?.dispose(); actors.delete(id); }
+      for (const ev of m.ev) onEvent(ev);
+      renderMe(); break; }
+    case 'inv': inv = m.items; renderSlots(); if (!$('inv').hidden) renderInv(); break;
+    case 'chat': chat(m.ch, m.from, m.msg); if (m.ch === 'sys' && /쓰러뜨렸|레벨|배웠/.test(m.msg)) sysMsg(m.msg); break;
+    case 'dialog': openDialog(m); break;
+    case 'dead': $('death').hidden = false; break;
+  }
 }
-(window as any).__q = (kind: 'accept' | 'turnin', id: string) => { send({ t: kind, quest: id } as C2S); setTimeout(() => $('dialog').classList.add('hidden'), 200); };
-(window as any).__buy = (item: string) => send({ t: 'buy', item, qty: 1 });
-(window as any).__sell = (slot: number) => send({ t: 'sell', slot, qty: 99 });
-document.addEventListener('mouseover', (e) => { const t = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null; const tip = $('tip'); if (t?.dataset.tip) { tip.textContent = t.dataset.tip; tip.classList.remove('hidden'); } else tip.classList.add('hidden'); });
-document.addEventListener('mousemove', (e) => { const tip = $('tip'); tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY + 12 + 'px'; });
+function enterZone(id: string) {
+  for (const a of actors.values()) a.dispose(); actors.clear(); world?.dispose(); closeDialog();
+  const def = C.zones.get(id)!; world = buildWorld(def, scene); setLight(def); buildMinimap(); bgm(def);
+}
 
-// ---------- 렌더 ----------
-const TILE_COL: Record<number, string> = { [T.GRASS]: '#4f8f3a', [T.DIRT]: '#8a6a3c', [T.SAND]: '#d8c27a', [T.WATER]: '#2a6f8f', [T.ROCK]: '#6e6e72', [T.FLOOR]: '#a08860', [T.WALL]: '#2a2a2e', [T.PORTAL]: '#9b59ff' };
-function drawTile(t: number, x: number, y: number, sx: number, sy: number) {
-  const ts = img(`${R}/tiles/forest-tileset.png`);
-  if (ts && t === T.GRASS) { ctx.drawImage(ts, 200 + ((x * 7 + y * 3) % 4) * 32, 800, 32, 32, sx, sy, TS, TS); return; }
-  if (ts && t === T.WATER) { ctx.drawImage(ts, 30 + (x % 3) * 32, 200, 32, 32, sx, sy, TS, TS); return; }
-  ctx.fillStyle = TILE_COL[t] ?? '#f0f'; ctx.fillRect(sx, sy, TS, TS);
-  if (t === T.GRASS || t === T.DIRT) { ctx.fillStyle = `rgba(0,0,0,${hash2(x, y, 5) * 0.08})`; ctx.fillRect(sx, sy, TS, TS); }
-  if (t === T.ROCK) { ctx.fillStyle = '#8a8a90'; ctx.fillRect(sx + 6, sy + 8, TS - 14, TS - 18); }
-  if (t === T.PORTAL) { ctx.fillStyle = '#d6b8ff'; ctx.beginPath(); ctx.arc(sx + TS / 2, sy + TS / 2, TS / 3 + Math.sin(performance.now() / 200) * 3, 0, 7); ctx.fill(); }
+// ---------- 로그인 ----------
+let cls = 'human_fighter';
+async function boot() {
+  const [models, skills, items, zones, classes] = await Promise.all(['models', 'skills', 'items', 'zones', 'classes'].map((f) => fetch(`/content/${f}.json`).then((r) => r.json())));
+  C.models = models; skills.forEach((s: SkillDef) => C.skills.set(s.id, s)); items.forEach((s: ItemDef) => C.items.set(s.id, s)); zones.forEach((z: ZoneDef) => C.zones.set(z.id, z)); C.classes = classes;
+  $('classes').innerHTML = classes.map((k: ClassDef) => `<button data-c="${k.id}" class="${k.id === cls ? 'on' : ''}"><b>${k.name}</b><small>${esc(k.desc)}</small></button>`).join('');
+  $('classes').querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.onclick = () => { cls = b.dataset.c!; $('classes').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
+  // 모델 미리 받기(진행 막대)
+  const files = [...new Set(Object.values(C.models).map((m) => m.file))]; let done = 0;
+  await Promise.all(files.map((f) => loadModel(f).catch(() => null).then(() => { done++; $('load').style.setProperty('--p', `${(100 * done) / files.length}%`); $('loadt').textContent = `모델 불러오는 중 ${done}/${files.length}`; })));
+  $('loadt').textContent = '준비 완료'; ($('go') as HTMLButtonElement).disabled = false; ($('new') as HTMLButtonElement).disabled = false;
+  const saved = localStorage.getItem('era-name'); if (saved) ($('u') as HTMLInputElement).value = saved;
 }
-function interp(c: CEnt, now: number) {
-  const b = c.buf; if (b.length === 0) return; const t = now - 110;     // 110ms 지연 보간
-  let i = b.length - 1; while (i > 0 && b[i - 1].t >= t) i--;
-  if (b.length === 1 || t >= b[b.length - 1].t) { c.rx += (b[b.length - 1].x - c.rx) * 0.3; c.ry += (b[b.length - 1].y - c.ry) * 0.3; return; }
-  const a = b[Math.max(0, i - 1)], d = b[i]; const k = d.t === a.t ? 1 : Math.max(0, Math.min(1, (t - a.t) / (d.t - a.t)));
-  c.rx = a.x + (d.x - a.x) * k; c.ry = a.y + (d.y - a.y) * k;
+function login(create: boolean) {
+  const name = ($('u') as HTMLInputElement).value.trim(), pass = ($('p') as HTMLInputElement).value; localStorage.setItem('era-name', name);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  ws.onopen = () => send({ t: 'login', name, pass, create, cls });
+  ws.onmessage = (e) => onMsg(JSON.parse(e.data));
+  ws.onclose = () => { if (me) { chat('sys', '', '서버와 연결이 끊겼습니다. 새로고침 하세요.'); sysMsg('연결 끊김'); } };
 }
-/** 몬스터 시트: AI 에셋(3열×4행, 간격 0) 우선, 없으면 Reldens(3열×9행, 프레임 간격 2px). 0행(정면)을 걷기 애니메이션으로 쓴다. */
-function drawMonsterSprite(def: MonsterDef | undefined, id: string, sx: number, sy: number, now: number): boolean {
-  const ai = img(`/assets/ai/images/monster-${id}.png`);
-  let s: HTMLImageElement | null = ai, cols = 3, rows = 4, sp = 0;
-  if (!s && def?.sprite) { s = img(`${R}/sprites/monster-${def.sprite}.png`); rows = 9; sp = 2; }
-  if (!s) return false;
-  const fw = (s.naturalWidth - sp * (cols - 1)) / cols, fh = (s.naturalHeight - sp * (rows - 1)) / rows;
-  const fr = [1, 0, 1, 2][Math.floor(now / 200) % 4], k = Math.min(1.5, 52 / Math.max(fw, fh)) * (1 + Math.min(0.5, (def?.lv ?? 1) / 40));
-  ctx.drawImage(s, fr * (fw + sp), 0, fw, fh, sx - (fw * k) / 2, sy + 14 - fh * k, fw * k, fh * k);
-  return true;
-}
-function drawPlayerSprite(sx: number, sy: number, face: number, moving: boolean, name: string, self: boolean, hp?: number, mh?: number, dead?: boolean) {
-  const s = img(`/assets/ai/images/player-sheet.png`) ?? img(`${R}/sprites/journeyman.png`);
-  if (s) {
-    const fw = s.naturalWidth / 3, fh = s.naturalHeight / 4, fr = moving ? [1, 0, 1, 2][Math.floor(performance.now() / 140) % 4] : 1;
-    ctx.globalAlpha = dead ? 0.4 : 1; ctx.drawImage(s, fr * fw, face * fh, fw, fh, sx - fw * 0.55, sy - fh * 0.95, fw * 1.1, fh * 1.1); ctx.globalAlpha = 1;
-  } else { ctx.font = '28px serif'; ctx.textAlign = 'center'; ctx.fillText('🧍', sx, sy); }
-  label(sx, sy - 46, name, self ? '#9fe' : '#fff');
-  if (hp !== undefined && mh) bar(sx, sy - 42, hp / mh, '#3c5');
-}
-function label(x: number, y: number, s: string, col = '#fff') { ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); }
-function bar(x: number, y: number, f: number, col: string) { ctx.fillStyle = '#000a'; ctx.fillRect(x - 18, y, 36, 5); ctx.fillStyle = col; ctx.fillRect(x - 17, y + 1, 34 * Math.max(0, Math.min(1, f)), 3); }
-function emoji(e: string, x: number, y: number, size = 28) { ctx.font = `${size}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, x, y); ctx.textBaseline = 'alphabetic'; }
+$('go').onclick = () => login(false); $('new').onclick = () => login(true);
+($('p') as HTMLInputElement).onkeydown = (e) => { if (e.key === 'Enter') login(false); };
+boot();
 
+// ---------- 메인 루프 ----------
+const clock = new THREE.Clock(); const v3 = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
-  if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) { cv.width = cv.clientWidth; cv.height = cv.clientHeight; }
-  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
-  if (!me || !map) return;
-  readInput();
-  const now = performance.now();
-  const W = cv.width, H = cv.height, camX = px, camY = py;
-  const x0 = Math.floor(camX - W / 2 / TS) - 1, x1 = Math.ceil(camX + W / 2 / TS) + 1, y0 = Math.floor(camY - H / 2 / TS) - 1, y1 = Math.ceil(camY + H / 2 / TS) + 1;
-  const S = (wx: number, wy: number) => [Math.round(W / 2 + (wx - camX) * TS), Math.round(H / 2 + (wy - camY) * TS)] as const;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const t = x < 0 || y < 0 || x >= map.w || y >= map.h ? T.WALL : map.tiles[y * map.w + x]; const [sx, sy] = S(x, y); drawTile(t, x, y, sx, sy);
+  const dt = Math.min(0.05, clock.getDelta()), now = performance.now(), renderT = now - INTERP;
+  if (world) {
+    world.update(now / 1000);
+    for (const a of actors.values()) a.update(dt, renderT, world.height);
+    const pl = actors.get(myId);
+    if (pl) {
+      const tx = pl.x, ty = pl.root.position.y + 1.4, tz = pl.y;
+      const cx = tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cz = tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+      let cy = ty + Math.sin(cam.pitch) * cam.dist; cy = Math.max(cy, world.height(cx, cz) + 1.2);
+      camera.position.lerp(v3.set(cx, cy, cz), 1 - Math.pow(0.0001, dt)); camera.lookAt(tx, ty, tz);
+      sun.target.position.set(tx, ty, tz); sun.position.copy(sun.target.position).add((sky.material.uniforms.sunPosition.value as THREE.Vector3).clone().multiplyScalar(60));
+    }
+    // 선택 고리
+    const t = me?.target ? actors.get(me.target) : null;
+    selRing.visible = !!t; if (t) { selRing.position.copy(t.root.position).setY(t.root.position.y + 0.05); const s = Math.max(0.7, t.height() * 0.45); selRing.scale.setScalar(s);
+      (selRing.material as THREE.MeshBasicMaterial).color.set(t.data.k === 'm' ? 0xff4a3a : t.data.k === 'n' ? 0x6aff8a : 0x6ac8ff); }
+    if (marker.visible) { const k = (now - markerT) / 600; marker.scale.setScalar(1 + k); (marker.material as THREE.MeshBasicMaterial).opacity = 1 - k; if (k > 1) marker.visible = false; }
+    // 이름표
+    for (const a of actors.values()) {
+      v3.set(a.x, a.root.position.y + a.height() + 0.35, a.y); const d = camera.position.distanceTo(v3); v3.project(camera);
+      const vis = v3.z < 1 && d < 36 && (a.data.k !== 'p' || a.data.id !== myId || true) && !(a.data.k === 'm' && a.data.st === 'dead' && now - a.dieAt > 2500);
+      a.tag.style.display = vis ? '' : 'none'; if (vis) { a.tag.style.transform = `translate(${(v3.x + 1) / 2 * innerWidth}px, ${(1 - v3.y) / 2 * innerHeight}px) translate(-50%,-100%)`; a.tag.style.opacity = String(Math.min(1, (36 - d) / 8)); }
+      a.tag.classList.toggle('sel', me?.target === a.data.id);
+    }
+    drawMinimap();
   }
-  // 정렬해서 그리기(y 순)
-  const list = [...ents.values()]; for (const c of list) interp(c, now); list.sort((a, b) => a.ry - b.ry);
-  const tsheet = img(`${R}/tiles/forest-tileset.png`);
-  let meDrawn = false;
-  const drawMe = () => { const [sx, sy] = S(px, py); drawPlayerSprite(sx, sy, myFace, myMoving > now - 150, '나', true, me!.hp, me!.mh, me!.hp <= 0); meDrawn = true; };
-  for (const c of list) {
-    if (!meDrawn && c.ry > py) drawMe();
-    const [sx, sy] = S(c.rx, c.ry);
-    if (sx < -60 || sy < -60 || sx > W + 60 || sy > H + 60) continue;
-    if (c.k === 'p') drawPlayerSprite(sx, sy, c.face, c.moving > now - 250, c.d, false, c.hp, c.mh, ((c.f ?? 0) & 2) !== 0);
-    else if (c.k === 'm') {
-      const d = C.monsters.get(c.d); if (target === c.id) { ctx.strokeStyle = '#ff5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy + 8, 18, 8, 0, 0, 7); ctx.stroke(); }
-      if (!drawMonsterSprite(d, c.d, sx, sy, now)) emoji(d?.icon ?? '👾', sx, sy - 4, 30); label(sx, sy - 40, `${d?.name ?? c.d} Lv.${c.lv}`, '#ffb3b3'); if (c.hp !== undefined && c.mh) bar(sx, sy - 36, c.hp / c.mh, '#e44');
-    } else if (c.k === 'n') { emoji(C.npcs.get(c.d)?.icon ?? '🧑', sx, sy - 4, 32); label(sx, sy - 26, C.npcs.get(c.d)?.name ?? c.d, '#ffe9a0'); }
-    else if (c.k === 'r') {
-      const d = C.nodes.get(c.d); ctx.globalAlpha = (c.f ?? 0) & 4 ? 0.3 : 1;
-      if (c.d === 'tree' && tsheet) ctx.drawImage(tsheet, 590, 312, 100, 100, sx - 36, sy - 60, 72, 72); else emoji(d?.icon ?? '❔', sx, sy - 4, 30);
-      ctx.globalAlpha = 1;
-    } else if (c.k === 'i') { const i = itemImg(c.d); const bob = Math.sin(now / 250 + c.id) * 2; if (i) ctx.drawImage(i, sx - 12, sy - 12 + bob, 24, 24); else emoji(C.items.get(c.d)?.icon ?? '❔', sx, sy + bob, 22); }
-  }
-  if (!meDrawn) drawMe();
-  // 떠오르는 글자
-  for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i], a = (now - f.t) / 900; if (a > 1) { floaters.splice(i, 1); continue; } const [sx, sy] = S(f.x, f.y); ctx.globalAlpha = 1 - a; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(f.s, sx, sy - 20 - a * 30); ctx.fillStyle = f.c; ctx.fillText(f.s, sx, sy - 20 - a * 30); ctx.globalAlpha = 1; }
+  fx.update(); composer.render();
 }
-
-// 고정 틱 예측(서버와 같은 충돌 함수)
-let acc = 0, last = performance.now();
-setInterval(() => {
-  const n = performance.now(); acc += n - last; last = n; if (!me || !map) return;
-  while (acc >= TICK_MS) { acc -= TICK_MS; if (me.hp > 0 && (mx || my)) { const l = Math.hypot(mx, my), r = moveWithCollision(map, px, py, (mx / l) * PLAYER_SPEED * TICK_MS / 1000, (my / l) * PLAYER_SPEED * TICK_MS / 1000, PLAYER_RADIUS); px = r.x; py = r.y; myMoving = n; myFace = Math.abs(mx) >= Math.abs(my) && mx ? (mx < 0 ? 1 : 2) : (my < 0 ? 3 : 0); } }
-}, 10);
-
-// ---------- 터치 UI ----------
-const touchDevice = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-function setupTouch() {
-  if (!touchDevice) return;
-  document.body.classList.add('touch');
-  const pad = $('joypad'), knob = $('knob'); pad.classList.remove('hidden'); $('tbtns').classList.remove('hidden');
-  let id = -1;
-  const upd = (e: PointerEvent) => {
-    const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy), max = r.width / 2;
-    if (m > max) { dx = (dx / m) * max; dy = (dy / m) * max; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`;
-    joy.x = Math.abs(dx) > max * 0.3 ? Math.sign(dx) : 0; joy.y = Math.abs(dy) > max * 0.3 ? Math.sign(dy) : 0;
-  };
-  pad.addEventListener('pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); upd(e); e.preventDefault(); });
-  pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); });
-  const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; joy.x = joy.y = 0; knob.style.transform = ''; };
-  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-  const bind = (bid: string, fn: () => void) => $(bid).addEventListener('pointerdown', (e) => { e.preventDefault(); if (me) fn(); });
-  bind('b-atk', attackNearest); bind('b-use', interactNearest);
-  bind('b-s1', () => useSkill(0)); bind('b-s2', () => useSkill(1)); bind('b-s3', () => useSkill(2));
-  bind('b-inv', () => togglePanel('inv')); bind('b-craft', () => togglePanel('side', 'craft')); bind('b-quest', () => togglePanel('side', 'quest'));
-  bind('b-chat', () => { const t = prompt('채팅 (/g 전체, /w 이름 귓속말)'); if (t) { ($('ci') as HTMLInputElement).value = t; submitChat(); } });
-  $('hotbar').classList.add('hidden');
-}
-(async () => {
-  await loadContent(); setupTouch();
-  $('bl').onclick = () => connect(false); $('bn').onclick = () => connect(true);
-  ($('p') as HTMLInputElement).addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(false); });
-  frame();
-})();
+frame();
+setInterval(() => send({ t: 'ping', c: Date.now() }), 5000);
+(window as any).__era = { actors, get me() { return me; }, send, cam };

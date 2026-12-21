@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { buildContent, type Content } from '../shared/content';
+import { buildContent, type Content, type RawContent } from '../shared/content';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'content');
-const j = (f: string) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
+const read = (f: string) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
 export function loadContent(): Content {
-  return buildContent({ eras: j('eras.json'), zones: j('zones.json'), items: j('items.json'), monsters: j('monsters.json'), spawns: j('spawns.json'),
-    nodes: j('nodes.json'), npcs: j('npcs.json'), quests: j('quests.json'), recipes: j('recipes.json'), skills: j('skills.json') });
+  const raw: RawContent = {
+    classes: read('classes.json'), skills: read('skills.json'), monsters: read('monsters.json'), items: read('items.json'),
+    npcs: read('npcs.json'), zones: read('zones.json'), spawns: read('spawns.json'), npcSpots: read('npc_spots.json'), models: read('models.json'),
+  };
+  return buildContent(raw);
 }

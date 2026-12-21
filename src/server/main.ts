@@ -24,7 +24,7 @@ function loop() {
   setTimeout(loop, Math.max(1, next - performance.now()));
 }
 loop();
-setInterval(() => { if (process.env.STATS) console.log(`players=${game.players.size} tick=${game.tick} worst=${worst.toFixed(1)}ms era=${game.era}`); worst = 0; }, 10000);
+setInterval(() => { if (process.env.STATS) console.log(`players=${game.players.size} tick=${game.tick} worst=${worst.toFixed(1)}ms`); worst = 0; }, 10000);
 
 const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address);
 console.log(`Era Online 시작 — 최대 동시접속 ${MAX_PLAYERS}명`);

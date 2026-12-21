@@ -1,99 +1,95 @@
 import type { WebSocket } from 'ws';
+import type { MonsterDef, NpcDef, Stat } from '../shared/content';
+import type { Act, S2C } from '../shared/protocol';
+import type { GameMap, ZoneDef } from '../shared/mapgen';
 import { CELL } from '../shared/constants';
-import { generateMap, type GameMap, type ZoneDef } from '../shared/mapgen';
-import type { ItemStack, WireEnt, Ev, QuestState } from '../shared/protocol';
-import type { MonsterDef, NodeDef, NpcDef } from '../shared/content';
 
 let nextId = 1;
 export const newId = () => nextId++;
 
-export class Ent {
-  id = newId(); ver = 0;
+export abstract class Ent {
+  readonly id = newId();
+  abstract readonly k: 'p' | 'm' | 'n' | 'd';
   zone: Zone | null = null;
-  constructor(public kind: WireEnt['k'], public d: string, public x: number, public y: number) {}
-  hp = 0; mh = 0; lv = 0; f = 0;
+  x = 0; y = 0; r = 0;
+  ver = 1;                 // 바뀔 때마다 증가 → 스냅샷 델타
+  st: Act = 'idle';
+  tg = 0;
+  cellKey = '';
   touch() { this.ver++; }
-  wire(): WireEnt {
-    const w: WireEnt = { id: this.id, k: this.kind, x: Math.round(this.x * 100) / 100, y: Math.round(this.y * 100) / 100, d: this.d };
-    if (this.mh) { w.hp = Math.ceil(this.hp); w.mh = this.mh; }
-    if (this.lv) w.lv = this.lv;
-    if (this.f) w.f = this.f;
-    return w;
-  }
-}
-
-export class Monster extends Ent {
-  state: 'idle' | 'chase' | 'return' | 'dead' = 'idle';
-  target: Player | null = null; atkAt = 0; respawnAt = 0; wanderT = 0; wx = 0; wy = 0;
-  constructor(public def: MonsterDef, public sx: number, public sy: number) {
-    super('m', def.id, sx, sy); this.hp = this.mh = def.hp; this.lv = def.lv;
-  }
-}
-export class ResNode extends Ent {
-  respawnAt = 0; locked = false;
-  constructor(public def: NodeDef, x: number, y: number) { super('r', def.id, x, y); }
-  avail(now: number, era: number) { return now >= this.respawnAt && era >= (this.def.minEra ?? 0); }
-}
-export class Npc extends Ent { constructor(public def: NpcDef) { super('n', def.id, def.x, def.y); } }
-export class Drop extends Ent {
-  constructor(public stack: ItemStack, x: number, y: number, public ownerId: number, public ownerUntil: number, public expireAt: number) { super('i', stack.id, x, y); }
 }
 
 export interface CharData {
-  name: string; zone: string; x: number; y: number; hp: number; lv: number; xp: number; shells: number;
-  inv: (ItemStack | null)[]; eq: { weapon: string | null; armor: string | null; tool: string | null };
-  quests: Record<string, { state: 'active' | 'ready' | 'done'; prog: number }>;
-  donated: number;
+  name: string; cls: string; lv: number; exp: number; hp: number; mp: number; cp: number;
+  zone: string; x: number; y: number; adena: number;
+  inv: ({ id: string; n: number } | null)[];
 }
 
+export type Pending =
+  | { type: 'attack'; id: number }
+  | { type: 'skill'; id: number; skill: string }
+  | { type: 'pickup'; id: number }
+  | { type: 'talk'; id: number };
+
 export class Player extends Ent {
+  readonly k = 'p';
   ws: WebSocket | null = null;
-  known = new Map<number, number>();
-  seq = 0; mx = 0; my = 0; ack = 0;
-  target: Ent | null = null;
-  atkAt = 0; gatherAt = 0; lastHurt = 0; regenAt = 0; portalAt = 0; chatAt = 0;
-  skillCd = new Map<string, number>();
-  dirtyInv = true; dirtyQuests = true; dead = false;
-  constructor(public c: CharData) {
-    super('p', c.name, c.x, c.y); this.lv = c.lv; this.hp = c.hp;
-  }
-  send(o: unknown) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
-  questList(): QuestState[] { return Object.entries(this.c.quests).map(([id, q]) => ({ id, state: q.state, prog: q.prog })); }
+  mp = 0; cp = 0; hp = 0;
+  path: { x: number; y: number }[] = [];
+  pathFor = { x: 0, y: 0, at: 0 };        // 추적 중인 대상 위치(경로 재계산 판단용)
+  pending: Pending | null = null;
+  cast: { skill: string; target: number; end: number; total: number } | null = null;
+  nextAtk = 0;
+  cd = new Map<string, number>();          // 스킬·아이템 → 재사용 가능 시각
+  buffs: { stat: Stat; mul: number; until: number; name: string }[] = [];
+  lastHurt = 0; lastPortal = 0; lastChat = 0; lastPortalMsg = 0;
+  known = new Map<number, number>();       // id → 보낸 ver
+  dialogNpc = 0;
+  invDirty = true;
+  tick = 0;
+  constructor(public c: CharData) { super(); }
+  send(m: S2C) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+}
+
+export class Monster extends Ent {
+  readonly k = 'm';
+  hp: number;
+  state: 'idle' | 'chase' | 'return' | 'dead' = 'idle';
+  hate = new Map<number, number>();         // 플레이어 id → 누적 피해(경험치 분배에도 사용)
+  nextAtk = 0; nextSkill = 0; nextWander = 0; nextRepath = 0; nextScan = 0;
+  deadAt = 0; respawnAt = 0;
+  path: { x: number; y: number }[] = [];
+  home = { x: 0, y: 0 };
+  constructor(public def: MonsterDef, public spawn: { x: number; y: number; r: number }) { super(); this.hp = def.hp; }
+}
+
+export class Npc extends Ent {
+  readonly k = 'n';
+  constructor(public def: NpcDef) { super(); }
+}
+
+export class Drop extends Ent {
+  readonly k = 'd';
+  constructor(public item: string, public n: number, public owner: number, public ownerUntil: number, public expire: number) { super(); }
 }
 
 export class Zone {
-  map: GameMap;
   ents = new Map<number, Ent>();
-  cells = new Map<number, Set<Ent>>();
-  players = new Set<Player>();
-  monsters: Monster[] = []; nodes: ResNode[] = [];
-  events: (Ev)[] = [];
-  constructor(public def: ZoneDef) { this.map = generateMap(def); }
-  private key(x: number, y: number) { return Math.floor(y / CELL) * 1000 + Math.floor(x / CELL); }
-  add(e: Ent) {
-    e.zone = this; this.ents.set(e.id, e);
-    const k = this.key(e.x, e.y); let s = this.cells.get(k); if (!s) this.cells.set(k, (s = new Set())); s.add(e);
-    (e as any)._cell = k; e.touch();
-    if (e instanceof Player) this.players.add(e);
-  }
-  remove(e: Ent) {
-    this.ents.delete(e.id); this.cells.get((e as any)._cell)?.delete(e);
-    if (e instanceof Player) this.players.delete(e);
-    e.zone = null;
-  }
-  moveTo(e: Ent, x: number, y: number) {
-    if (x === e.x && y === e.y) return;
-    e.x = x; e.y = y;
-    const k = this.key(x, y), o = (e as any)._cell as number;
-    if (k !== o) { this.cells.get(o)?.delete(e); let s = this.cells.get(k); if (!s) this.cells.set(k, (s = new Set())); s.add(e); (e as any)._cell = k; }
-    e.touch();
-  }
-  query(x: number, y: number, r: number, fn: (e: Ent) => void) {
+  grid = new Map<string, Set<Ent>>();
+  monsters: Monster[] = [];
+  events: { x: number; y: number; ev: any }[] = [];
+  constructor(public def: ZoneDef, public map: GameMap) {}
+  key(x: number, y: number) { return `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`; }
+  add(e: Ent) { e.zone = this; this.ents.set(e.id, e); e.cellKey = this.key(e.x, e.y); this.cell(e.cellKey).add(e); }
+  remove(e: Ent) { this.ents.delete(e.id); this.grid.get(e.cellKey)?.delete(e); e.zone = null; }
+  moved(e: Ent) { const k = this.key(e.x, e.y); if (k !== e.cellKey) { this.grid.get(e.cellKey)?.delete(e); e.cellKey = k; this.cell(k).add(e); } }
+  private cell(k: string) { let s = this.grid.get(k); if (!s) { s = new Set(); this.grid.set(k, s); } return s; }
+  *query(x: number, y: number, r: number): Generator<Ent> {
     const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
-    const r2 = r * r;
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
-      const s = this.cells.get(cy * 1000 + cx); if (!s) continue;
-      for (const e of s) if ((e.x - x) ** 2 + (e.y - y) ** 2 <= r2) fn(e);
+      const s = this.grid.get(`${cx},${cy}`); if (!s) continue;
+      for (const e of s) if ((e.x - x) ** 2 + (e.y - y) ** 2 <= r * r) yield e;
     }
   }
+  emit(x: number, y: number, ev: any) { this.events.push({ x, y, ev }); }
 }

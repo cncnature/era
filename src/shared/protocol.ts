@@ -1,48 +1,59 @@
-// 클라이언트(사람)와 봇이 같은 메시지를 쓴다 — 별도 에이전트 API 없음.
+// 클라이언트 → 서버
 export type C2S =
-  | { t: 'login'; name: string; pass: string; create?: boolean }
-  | { t: 'in'; seq: number; mx: number; my: number }
-  | { t: 'target'; id: number | null }
-  | { t: 'skill'; id: string; target?: number }
-  | { t: 'chat'; ch: 'say' | 'global' | 'whisper'; msg: string; to?: string }
+  | { t: 'login'; name: string; pass: string; create?: boolean; cls?: string }
+  | { t: 'move'; x: number; y: number }                 // 땅 클릭
+  | { t: 'target'; id: number }                          // 클릭 선택 (0 = 해제)
+  | { t: 'attack'; id: number }                          // 공격(두 번 클릭·F)
+  | { t: 'skill'; id: string }                           // 현재 대상에게 스킬
+  | { t: 'stop' }
+  | { t: 'sit' }
+  | { t: 'pickup'; id: number }
+  | { t: 'talk'; id: number }
+  | { t: 'buy'; npc: number; item: string; n: number }
+  | { t: 'sell'; npc: number; slot: number; n: number }
+  | { t: 'teleport'; npc: number; idx: number }
   | { t: 'use'; slot: number }
-  | { t: 'equip'; slot: number }
-  | { t: 'unequip'; slot: 'weapon' | 'armor' | 'tool' }
-  | { t: 'drop'; slot: number }
-  | { t: 'interact'; id: number }
-  | { t: 'accept'; quest: string }
-  | { t: 'turnin'; quest: string }
-  | { t: 'craft'; recipe: string }
-  | { t: 'donate'; slot: number; qty: number }
-  | { t: 'buy'; item: string; qty: number }
-  | { t: 'sell'; slot: number; qty: number }
+  | { t: 'chat'; msg: string }
   | { t: 'respawn' }
   | { t: 'ping'; c: number };
 
+/** 엔티티 종류: p 플레이어, m 몬스터, n NPC, d 떨어진 아이템 */
 export interface WireEnt {
-  id: number; k: 'p' | 'm' | 'n' | 'r' | 'i';
-  x: number; y: number; hp?: number; mh?: number;
-  d: string;       // 종류 id(몬스터/npc/노드/아이템) 또는 플레이어 이름
-  lv?: number; f?: number;   // f: 비트 플래그 1=공격중 2=사망 4=채집불가
+  id: number; k: 'p' | 'm' | 'n' | 'd';
+  x: number; y: number; r: number;            // 위치(m), 바라보는 방향(rad)
+  name: string; lv: number; hp: number;       // hp: 0~100 %
+  model: string; st: Act; tg: number;
+  title?: string; boss?: boolean; item?: string; n?: number; cls?: string; scale?: number; tint?: string; aggro?: boolean;
 }
+export type Act = 'idle' | 'run' | 'atk' | 'cast' | 'dead' | 'sit';
+
 export interface Me {
-  x: number; y: number; hp: number; mh: number; xp: number; xn: number; lv: number; ack: number; shells: number; zone: string;
+  id: number; name: string; cls: string; clsName: string; lv: number; exp: number; next: number;
+  hp: number; mp: number; cp: number; maxHp: number; maxMp: number; maxCp: number;
+  pAtk: number; mAtk: number; pDef: number; mDef: number; atkSpd: number; castSpd: number; crit: number; speed: number;
+  adena: number; target: number; cast?: { skill: string; end: number; total: number };
+  cd: Record<string, number>; buffs: { name: string; left: number }[]; skills: string[];
 }
-export interface ItemStack { id: string; q: number }
-export interface QuestState { id: string; state: 'active' | 'ready' | 'done'; prog: number }
-export interface Ev { k: 'dmg' | 'heal' | 'miss' | 'lvl' | 'fx'; id: number; v?: number; x: number; y: number; crit?: boolean; s?: string }
+
+export type Ev =
+  | { k: 'dmg'; a: number; t: number; v: number; crit?: boolean; miss?: boolean; skill?: string }
+  | { k: 'heal'; t: number; v: number }
+  | { k: 'cast'; a: number; t: number; skill: string; ms: number }
+  | { k: 'fx'; a: number; t: number; fx: string }
+  | { k: 'swing'; a: number; t: number }
+  | { k: 'lvl'; id: number; lv: number }
+  | { k: 'die'; id: number }
+  | { k: 'pick'; id: number; by: number };
 
 export type S2C =
-  | { t: 'welcome'; id: number; me: Me; zone: { id: string; name: string; w: number; h: number; seed: number }; era: EraInfo; tick: number }
+  | { t: 'welcome'; id: number; me: Me; zone: ZoneInfo; tick: number }
   | { t: 'err'; msg: string }
+  | { t: 'zone'; zone: ZoneInfo }
   | { t: 'snap'; tick: number; me: Me; add: WireEnt[]; rm: number[]; ev: Ev[] }
-  | { t: 'inv'; items: (ItemStack | null)[]; eq: { weapon: string | null; armor: string | null; tool: string | null } }
-  | { t: 'quests'; list: QuestState[] }
-  | { t: 'chat'; ch: string; from: string; msg: string }
-  | { t: 'era'; era: EraInfo }
-  | { t: 'zone'; zone: { id: string; name: string; w: number; h: number; seed: number }; me: Me }
-  | { t: 'dialog'; npc: string; name: string; text: string; quests: { id: string; title: string; state: string; desc: string }[]; shop?: { item: string; price: number }[]; monument?: boolean }
-  | { t: 'pong'; c: number; tick: number }
-  | { t: 'log'; msg: string };
+  | { t: 'inv'; items: ({ id: string; n: number } | null)[] }
+  | { t: 'chat'; ch: 'all' | 'sys' | 'party' | 'clan' | 'dmg' | 'exp'; from: string; msg: string }
+  | { t: 'dialog'; npc: number; name: string; title: string; text: string; shop?: { item: string; price: number }[]; teleports?: { label: string; price: number }[] }
+  | { t: 'dead' }
+  | { t: 'pong'; c: number };
 
-export interface EraInfo { id: number; name: string; points: number; next: number | null; top: { name: string; pts: number }[] }
+export interface ZoneInfo { id: string; name: string }
