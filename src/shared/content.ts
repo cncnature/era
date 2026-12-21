@@ -2,7 +2,7 @@ import type { ZoneDef } from './mapgen';
 
 export interface ItemDef { id: string; name: string; type: 'mat' | 'food' | 'weapon' | 'armor' | 'tool'; icon: string; sell: number; era: number;
   heal?: number; atk?: number; def?: number; range?: number; cd?: number; reqLv?: number; tier?: number; eraPts?: number }
-export interface MonsterDef { id: string; name: string; icon: string; lv: number; hp: number; atk: number; def: number; xp: number; speed: number;
+export interface MonsterDef { id: string; name: string; icon: string; sprite?: string; lv: number; hp: number; atk: number; def: number; xp: number; speed: number;
   aggro: number; range: number; cd: number; respawn: number; minEra?: number; drops: { item: string; p: number }[]; shells: [number, number] }
 export interface SpawnDef { zone: string; monster: string; n: number; area: [number, number, number, number]; minEra?: number }
 export interface NodeDef { id: string; name: string; icon: string; item: string; q: [number, number]; tier: number; respawn: number; minEra?: number; extra?: { item: string; p: number }[] }

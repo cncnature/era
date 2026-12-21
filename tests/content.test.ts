@@ -24,3 +24,12 @@ describe('콘텐츠', () => {
     expect(Buffer.from(a.tiles).equals(Buffer.from(b.tiles))).toBe(true);
   });
 });
+
+import { existsSync } from 'node:fs';
+describe('스프라이트', () => {
+  const c = loadContent();
+  it('sprite 가 지정된 몬스터는 파일이 실제로 있다', () => {
+    const root = new URL('..', import.meta.url).pathname;
+    for (const m of c.monsters.values()) if (m.sprite) expect(existsSync(`${root}assets/third_party/reldens/sprites/monster-${m.sprite}.png`), m.id).toBe(true);
+  });
+});

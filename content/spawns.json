@@ -1,10 +1,229 @@
 [
-  { "zone": "wilds", "monster": "hare", "n": 16, "area": [8, 8, 88, 88] },
-  { "zone": "wilds", "monster": "boar", "n": 14, "area": [20, 10, 90, 90] },
-  { "zone": "wilds", "monster": "wolf", "n": 10, "area": [45, 10, 90, 90] },
-  { "zone": "cavern", "monster": "bat", "n": 14, "area": [10, 5, 60, 60] },
-  { "zone": "cavern", "monster": "cave_bear", "n": 4, "area": [30, 10, 60, 60] },
-  { "zone": "highlands", "monster": "mammoth", "n": 8, "area": [8, 12, 90, 90], "minEra": 2 },
-  { "zone": "highlands", "monster": "saber_cat", "n": 6, "area": [8, 12, 90, 90], "minEra": 3 },
-  { "zone": "highlands", "monster": "wolf", "n": 10, "area": [8, 12, 90, 90] }
+ {
+  "zone": "wilds",
+  "monster": "hare",
+  "n": 16,
+  "area": [
+   8,
+   8,
+   88,
+   88
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "boar",
+  "n": 14,
+  "area": [
+   20,
+   10,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "wolf",
+  "n": 10,
+  "area": [
+   45,
+   10,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "cavern",
+  "monster": "bat",
+  "n": 14,
+  "area": [
+   10,
+   5,
+   60,
+   60
+  ]
+ },
+ {
+  "zone": "cavern",
+  "monster": "cave_bear",
+  "n": 4,
+  "area": [
+   30,
+   10,
+   60,
+   60
+  ]
+ },
+ {
+  "zone": "highlands",
+  "monster": "mammoth",
+  "n": 8,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 2
+ },
+ {
+  "zone": "highlands",
+  "monster": "saber_cat",
+  "n": 6,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 3
+ },
+ {
+  "zone": "highlands",
+  "monster": "wolf",
+  "n": 10,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "red_mushroom",
+  "n": 10,
+  "area": [
+   8,
+   8,
+   60,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "purple_mushroom",
+  "n": 8,
+  "area": [
+   8,
+   8,
+   70,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "forest_snake",
+  "n": 10,
+  "area": [
+   20,
+   8,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "carnivorous_plant",
+  "n": 6,
+  "area": [
+   30,
+   10,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "wilds",
+  "monster": "armadillo",
+  "n": 6,
+  "area": [
+   40,
+   10,
+   90,
+   90
+  ]
+ },
+ {
+  "zone": "cavern",
+  "monster": "giant_spider",
+  "n": 10,
+  "area": [
+   10,
+   5,
+   60,
+   60
+  ]
+ },
+ {
+  "zone": "cavern",
+  "monster": "seed_golem",
+  "n": 5,
+  "area": [
+   25,
+   10,
+   60,
+   60
+  ]
+ },
+ {
+  "zone": "highlands",
+  "monster": "scorpion",
+  "n": 8,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 2
+ },
+ {
+  "zone": "highlands",
+  "monster": "gargoyle",
+  "n": 6,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 2
+ },
+ {
+  "zone": "highlands",
+  "monster": "golem",
+  "n": 5,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 2
+ },
+ {
+  "zone": "highlands",
+  "monster": "treant",
+  "n": 4,
+  "area": [
+   8,
+   12,
+   90,
+   90
+  ],
+  "minEra": 3
+ },
+ {
+  "zone": "highlands",
+  "monster": "red_demon",
+  "n": 1,
+  "area": [
+   40,
+   40,
+   90,
+   90
+  ],
+  "minEra": 3
+ }
 ]

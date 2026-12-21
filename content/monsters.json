@@ -1,16 +1,632 @@
 [
-  { "id": "hare", "name": "산토끼", "icon": "🐇", "lv": 1, "hp": 20, "atk": 3, "def": 0, "xp": 8, "speed": 3.2, "aggro": 0, "range": 1.2, "cd": 1.4, "respawn": 20,
-    "drops": [ { "item": "raw_meat", "p": 0.7 }, { "item": "hide", "p": 0.3 } ], "shells": [1, 3] },
-  { "id": "boar", "name": "멧돼지", "icon": "🐗", "lv": 3, "hp": 55, "atk": 7, "def": 2, "xp": 22, "speed": 3.0, "aggro": 5, "range": 1.3, "cd": 1.4, "respawn": 30,
-    "drops": [ { "item": "raw_meat", "p": 0.8 }, { "item": "hide", "p": 0.5 }, { "item": "bone", "p": 0.4 } ], "shells": [2, 6] },
-  { "id": "wolf", "name": "늑대", "icon": "🐺", "lv": 6, "hp": 110, "atk": 14, "def": 4, "xp": 55, "speed": 3.8, "aggro": 8, "range": 1.4, "cd": 1.2, "respawn": 40,
-    "drops": [ { "item": "hide", "p": 0.6 }, { "item": "bone", "p": 0.6 }, { "item": "poultice", "p": 0.05 } ], "shells": [4, 10] },
-  { "id": "bat", "name": "동굴 박쥐", "icon": "🦇", "lv": 7, "hp": 80, "atk": 16, "def": 3, "xp": 60, "speed": 4.2, "aggro": 7, "range": 1.2, "cd": 1.0, "respawn": 35,
-    "drops": [ { "item": "bone", "p": 0.4 }, { "item": "clay", "p": 0.3 } ], "shells": [4, 9] },
-  { "id": "cave_bear", "name": "동굴곰", "icon": "🐻", "lv": 10, "hp": 320, "atk": 28, "def": 9, "xp": 160, "speed": 3.2, "aggro": 7, "range": 1.7, "cd": 1.5, "respawn": 70,
-    "drops": [ { "item": "hide", "p": 1 }, { "item": "bone", "p": 0.8 }, { "item": "bone_armor", "p": 0.08 }, { "item": "bone_sling", "p": 0.08 } ], "shells": [12, 30] },
-  { "id": "mammoth", "name": "매머드", "icon": "🦣", "lv": 15, "hp": 900, "atk": 46, "def": 18, "xp": 520, "speed": 2.6, "aggro": 6, "range": 2.0, "cd": 1.8, "respawn": 120, "minEra": 2,
-    "drops": [ { "item": "hide", "p": 1 }, { "item": "bone", "p": 1 }, { "item": "bronze_sword", "p": 0.06 }, { "item": "bronze_armor", "p": 0.06 } ], "shells": [40, 90] },
-  { "id": "saber_cat", "name": "검치호", "icon": "🐅", "lv": 19, "hp": 700, "atk": 70, "def": 22, "xp": 800, "speed": 4.4, "aggro": 9, "range": 1.8, "cd": 1.1, "respawn": 150, "minEra": 3,
-    "drops": [ { "item": "hide", "p": 1 }, { "item": "iron_ore", "p": 0.4 }, { "item": "iron_sword", "p": 0.05 }, { "item": "iron_armor", "p": 0.05 } ], "shells": [60, 140] }
+ {
+  "id": "hare",
+  "name": "산토끼",
+  "icon": "🐇",
+  "lv": 1,
+  "hp": 20,
+  "atk": 3,
+  "def": 0,
+  "xp": 8,
+  "speed": 3.2,
+  "aggro": 0,
+  "range": 1.2,
+  "cd": 1.4,
+  "respawn": 20,
+  "drops": [
+   {
+    "item": "raw_meat",
+    "p": 0.7
+   },
+   {
+    "item": "hide",
+    "p": 0.3
+   }
+  ],
+  "shells": [
+   1,
+   3
+  ]
+ },
+ {
+  "id": "boar",
+  "name": "멧돼지",
+  "icon": "🐗",
+  "lv": 3,
+  "hp": 55,
+  "atk": 7,
+  "def": 2,
+  "xp": 22,
+  "speed": 3.0,
+  "aggro": 5,
+  "range": 1.3,
+  "cd": 1.4,
+  "respawn": 30,
+  "drops": [
+   {
+    "item": "raw_meat",
+    "p": 0.8
+   },
+   {
+    "item": "hide",
+    "p": 0.5
+   },
+   {
+    "item": "bone",
+    "p": 0.4
+   }
+  ],
+  "shells": [
+   2,
+   6
+  ]
+ },
+ {
+  "id": "wolf",
+  "name": "늑대",
+  "icon": "🐺",
+  "lv": 6,
+  "hp": 110,
+  "atk": 14,
+  "def": 4,
+  "xp": 55,
+  "speed": 3.8,
+  "aggro": 8,
+  "range": 1.4,
+  "cd": 1.2,
+  "respawn": 40,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 0.6
+   },
+   {
+    "item": "bone",
+    "p": 0.6
+   },
+   {
+    "item": "poultice",
+    "p": 0.05
+   }
+  ],
+  "shells": [
+   4,
+   10
+  ]
+ },
+ {
+  "id": "bat",
+  "name": "동굴 박쥐",
+  "icon": "🦇",
+  "lv": 7,
+  "hp": 80,
+  "atk": 16,
+  "def": 3,
+  "xp": 60,
+  "speed": 4.2,
+  "aggro": 7,
+  "range": 1.2,
+  "cd": 1.0,
+  "respawn": 35,
+  "drops": [
+   {
+    "item": "bone",
+    "p": 0.4
+   },
+   {
+    "item": "clay",
+    "p": 0.3
+   }
+  ],
+  "shells": [
+   4,
+   9
+  ]
+ },
+ {
+  "id": "cave_bear",
+  "name": "동굴곰",
+  "icon": "🐻",
+  "lv": 10,
+  "hp": 320,
+  "atk": 28,
+  "def": 9,
+  "xp": 160,
+  "speed": 3.2,
+  "aggro": 7,
+  "range": 1.7,
+  "cd": 1.5,
+  "respawn": 70,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 1
+   },
+   {
+    "item": "bone",
+    "p": 0.8
+   },
+   {
+    "item": "bone_armor",
+    "p": 0.08
+   },
+   {
+    "item": "bone_sling",
+    "p": 0.08
+   }
+  ],
+  "shells": [
+   12,
+   30
+  ]
+ },
+ {
+  "id": "mammoth",
+  "name": "매머드",
+  "icon": "🦣",
+  "lv": 15,
+  "hp": 900,
+  "atk": 46,
+  "def": 18,
+  "xp": 520,
+  "speed": 2.6,
+  "aggro": 6,
+  "range": 2.0,
+  "cd": 1.8,
+  "respawn": 120,
+  "minEra": 2,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 1
+   },
+   {
+    "item": "bone",
+    "p": 1
+   },
+   {
+    "item": "bronze_sword",
+    "p": 0.06
+   },
+   {
+    "item": "bronze_armor",
+    "p": 0.06
+   }
+  ],
+  "shells": [
+   40,
+   90
+  ]
+ },
+ {
+  "id": "saber_cat",
+  "name": "검치호",
+  "icon": "🐅",
+  "lv": 19,
+  "hp": 700,
+  "atk": 70,
+  "def": 22,
+  "xp": 800,
+  "speed": 4.4,
+  "aggro": 9,
+  "range": 1.8,
+  "cd": 1.1,
+  "respawn": 150,
+  "minEra": 3,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 1
+   },
+   {
+    "item": "iron_ore",
+    "p": 0.4
+   },
+   {
+    "item": "iron_sword",
+    "p": 0.05
+   },
+   {
+    "item": "iron_armor",
+    "p": 0.05
+   }
+  ],
+  "shells": [
+   60,
+   140
+  ]
+ },
+ {
+  "id": "red_mushroom",
+  "name": "붉은 버섯",
+  "icon": "👾",
+  "sprite": "red-mushroom",
+  "lv": 2,
+  "hp": 35,
+  "atk": 4,
+  "def": 1,
+  "xp": 12,
+  "speed": 1.5,
+  "aggro": 3,
+  "range": 1.2,
+  "cd": 1.5,
+  "respawn": 25,
+  "drops": [
+   {
+    "item": "berry",
+    "p": 0.6
+   },
+   {
+    "item": "fiber",
+    "p": 0.4
+   }
+  ],
+  "shells": [
+   1,
+   4
+  ]
+ },
+ {
+  "id": "purple_mushroom",
+  "name": "보라 버섯",
+  "icon": "👾",
+  "sprite": "purple-mushroom",
+  "lv": 3,
+  "hp": 45,
+  "atk": 6,
+  "def": 1,
+  "xp": 16,
+  "speed": 1.5,
+  "aggro": 3,
+  "range": 1.2,
+  "cd": 1.5,
+  "respawn": 25,
+  "drops": [
+   {
+    "item": "fiber",
+    "p": 0.6
+   },
+   {
+    "item": "clay",
+    "p": 0.2
+   }
+  ],
+  "shells": [
+   1,
+   5
+  ]
+ },
+ {
+  "id": "forest_snake",
+  "name": "숲뱀",
+  "icon": "👾",
+  "sprite": "forest-snake",
+  "lv": 4,
+  "hp": 70,
+  "atk": 10,
+  "def": 2,
+  "xp": 30,
+  "speed": 3.2,
+  "aggro": 6,
+  "range": 1.3,
+  "cd": 1.3,
+  "respawn": 30,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 0.4
+   },
+   {
+    "item": "bone",
+    "p": 0.3
+   }
+  ],
+  "shells": [
+   2,
+   7
+  ]
+ },
+ {
+  "id": "carnivorous_plant",
+  "name": "식인초",
+  "icon": "👾",
+  "sprite": "carnivorous-plant",
+  "lv": 5,
+  "hp": 100,
+  "atk": 13,
+  "def": 3,
+  "xp": 40,
+  "speed": 1.0,
+  "aggro": 3.5,
+  "range": 1.5,
+  "cd": 1.5,
+  "respawn": 35,
+  "drops": [
+   {
+    "item": "fiber",
+    "p": 0.8
+   },
+   {
+    "item": "berry",
+    "p": 0.5
+   },
+   {
+    "item": "poultice",
+    "p": 0.04
+   }
+  ],
+  "shells": [
+   3,
+   8
+  ]
+ },
+ {
+  "id": "armadillo",
+  "name": "가시 아르마딜로",
+  "icon": "👾",
+  "sprite": "spiked-armadillo",
+  "lv": 6,
+  "hp": 120,
+  "atk": 11,
+  "def": 10,
+  "xp": 45,
+  "speed": 2.5,
+  "aggro": 5,
+  "range": 1.3,
+  "cd": 1.4,
+  "respawn": 40,
+  "drops": [
+   {
+    "item": "hide",
+    "p": 0.6
+   },
+   {
+    "item": "bone",
+    "p": 0.4
+   }
+  ],
+  "shells": [
+   3,
+   9
+  ]
+ },
+ {
+  "id": "giant_spider",
+  "name": "거대 거미",
+  "icon": "👾",
+  "sprite": "giant-spider",
+  "lv": 8,
+  "hp": 150,
+  "atk": 20,
+  "def": 5,
+  "xp": 80,
+  "speed": 3.6,
+  "aggro": 7,
+  "range": 1.4,
+  "cd": 1.1,
+  "respawn": 45,
+  "drops": [
+   {
+    "item": "bone",
+    "p": 0.5
+   },
+   {
+    "item": "fiber",
+    "p": 0.7
+   }
+  ],
+  "shells": [
+   5,
+   13
+  ]
+ },
+ {
+  "id": "seed_golem",
+  "name": "씨앗 골렘",
+  "icon": "👾",
+  "sprite": "seed-golem",
+  "lv": 9,
+  "hp": 260,
+  "atk": 22,
+  "def": 10,
+  "xp": 110,
+  "speed": 2.2,
+  "aggro": 6,
+  "range": 1.6,
+  "cd": 1.6,
+  "respawn": 60,
+  "drops": [
+   {
+    "item": "stone",
+    "p": 0.8
+   },
+   {
+    "item": "clay",
+    "p": 0.5
+   },
+   {
+    "item": "copper_ore",
+    "p": 0.3
+   }
+  ],
+  "shells": [
+   6,
+   15
+  ]
+ },
+ {
+  "id": "scorpion",
+  "name": "전갈",
+  "icon": "👾",
+  "sprite": "scorpion",
+  "lv": 12,
+  "hp": 380,
+  "atk": 33,
+  "def": 12,
+  "xp": 200,
+  "speed": 3.0,
+  "aggro": 7,
+  "range": 1.5,
+  "cd": 1.3,
+  "respawn": 70,
+  "drops": [
+   {
+    "item": "bone",
+    "p": 0.5
+   },
+   {
+    "item": "tin_ore",
+    "p": 0.3
+   },
+   {
+    "item": "bronze_ingot",
+    "p": 0.04
+   }
+  ],
+  "shells": [
+   10,
+   24
+  ],
+  "minEra": 2
+ },
+ {
+  "id": "gargoyle",
+  "name": "가고일",
+  "icon": "👾",
+  "sprite": "gargoyle",
+  "lv": 14,
+  "hp": 520,
+  "atk": 38,
+  "def": 16,
+  "xp": 300,
+  "speed": 3.4,
+  "aggro": 8,
+  "range": 1.6,
+  "cd": 1.3,
+  "respawn": 90,
+  "drops": [
+   {
+    "item": "stone",
+    "p": 1
+   },
+   {
+    "item": "copper_ore",
+    "p": 0.4
+   },
+   {
+    "item": "bronze_armor",
+    "p": 0.04
+   }
+  ],
+  "shells": [
+   14,
+   32
+  ],
+  "minEra": 2
+ },
+ {
+  "id": "golem",
+  "name": "바위 골렘",
+  "icon": "👾",
+  "sprite": "golem2",
+  "lv": 16,
+  "hp": 800,
+  "atk": 44,
+  "def": 20,
+  "xp": 420,
+  "speed": 2.2,
+  "aggro": 6,
+  "range": 1.8,
+  "cd": 1.7,
+  "respawn": 110,
+  "drops": [
+   {
+    "item": "stone",
+    "p": 1
+   },
+   {
+    "item": "iron_ore",
+    "p": 0.4
+   },
+   {
+    "item": "bronze_sword",
+    "p": 0.04
+   }
+  ],
+  "shells": [
+   18,
+   40
+  ],
+  "minEra": 2
+ },
+ {
+  "id": "treant",
+  "name": "트렌트",
+  "icon": "👾",
+  "sprite": "treant",
+  "lv": 17,
+  "hp": 950,
+  "atk": 50,
+  "def": 22,
+  "xp": 520,
+  "speed": 1.8,
+  "aggro": 6,
+  "range": 2.0,
+  "cd": 1.8,
+  "respawn": 120,
+  "drops": [
+   {
+    "item": "wood",
+    "p": 1
+   },
+   {
+    "item": "fiber",
+    "p": 1
+   },
+   {
+    "item": "iron_ore",
+    "p": 0.3
+   }
+  ],
+  "shells": [
+   20,
+   45
+  ],
+  "minEra": 3
+ },
+ {
+  "id": "red_demon",
+  "name": "붉은 악마",
+  "icon": "👾",
+  "sprite": "red-demon",
+  "lv": 22,
+  "hp": 1600,
+  "atk": 85,
+  "def": 30,
+  "xp": 1500,
+  "speed": 3.0,
+  "aggro": 10,
+  "range": 2.0,
+  "cd": 1.2,
+  "respawn": 300,
+  "drops": [
+   {
+    "item": "iron_ingot",
+    "p": 0.8
+   },
+   {
+    "item": "iron_sword",
+    "p": 0.25
+   },
+   {
+    "item": "iron_armor",
+    "p": 0.25
+   }
+  ],
+  "shells": [
+   120,
+   260
+  ],
+  "minEra": 3
+ }
 ]

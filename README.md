@@ -1,5 +1,7 @@
 # 🔥 Era Online
 
+[![test](https://github.com/cncnature/era/actions/workflows/test.yml/badge.svg)](https://github.com/cncnature/era/actions/workflows/test.yml)
+
 시대가 함께 진화하는 소규모 웹 MMORPG. Node.js + TypeScript, 권위 서버, 동시접속 5명(기본) 가족용.
 비상업 개인 프로젝트. 참고한 저장소와 차별점은 [docs/REFERENCES.md](docs/REFERENCES.md).
 
@@ -17,7 +19,9 @@ npm start            # 클라이언트 빌드 + 서버 시작 (기본 포트 808
 환경변수: `PORT`, `HOST`, `MAX_PLAYERS`(기본 5), `DB`(저장 파일 경로, 기본 `data/era.db`), `ALLOW_CREATE`, `LOGIN_PER_MIN`, `STATS=1`(틱 시간 출력).
 
 ## 조작
-WASD/방향키 이동 · 클릭으로 대상 선택 · Space 가까운 몬스터 공격 · E 상호작용(줍기·채집·대화) · 1~3 기술 · I 가방 · C 제작 · Q 퀘스트 · Enter 채팅(`/g` 전체, `/w 이름` 귓속말)
+**모바일/터치**: 왼쪽 가상 조이스틱으로 이동, 오른쪽 버튼으로 기술·공격(⚔️)·상호작용(🖐️)·가방·제작·퀘스트·채팅(💬). 터치 기기에서는 자동으로 켜집니다.
+
+**PC**: WASD/방향키 이동 · 클릭으로 대상 선택 · Space 가까운 몬스터 공격 · E 상호작용(줍기·채집·대화) · 1~3 기술 · I 가방 · C 제작 · Q 퀘스트 · Enter 채팅(`/g` 전체, `/w 이름` 귓속말)
 
 ## 게임 흐름
 채집 → 제작 → 사냥 → 퀘스트 → 석상에 재료 헌납 → **세계 시대 진화** → 새 제작법·몬스터·지역(청동기부터 고원) 개방.
@@ -40,6 +44,6 @@ assets       Reldens(MIT) 에셋, AI 에셋 슬롯
 ## 알려진 한계
 - PvP·파티·길드·거래 없음 (소규모 협동 전제).
 - 클라이언트 예측 보정은 단순 방식(왕복지연 보정 후 부드럽게 접근)이라 지연이 큰 환경에서는 약간 끌릴 수 있음.
-- 모바일 터치 조작 없음.
 - `node:sqlite` 는 Node 22에서 실험 기능 경고가 뜹니다. 동작에는 문제 없음.
 - 캐릭터 스프라이트는 하나뿐이라 플레이어 구분은 이름표로 합니다.
+- 토끼·멧돼지·늑대·박쥐·곰·매머드·검치호는 Reldens에 맞는 시트가 없어 이모지로 표시합니다. 몬스터 19종 중 12종은 스프라이트입니다. `assets/ai/images/monster-<id>.png`를 넣으면 자동으로 대체됩니다.

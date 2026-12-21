@@ -32,6 +32,7 @@ const ents = new Map<number, CEnt>();
 const floaters: { x: number; y: number; t: number; s: string; c: string }[] = [];
 let target = 0, seq = 0, mx = 0, my = 0, rtt = 50, myFace = 0, myMoving = 0;
 const keys = new Set<string>();
+const joy = { x: 0, y: 0 };
 const cds = new Map<string, number>();
 let dialogNpc: any = null;
 
@@ -65,7 +66,8 @@ function onMsg(m: S2C) {
     case 'welcome':
       myId = m.id; me = m.me; setZone(m.zone); px = me.x; py = me.y; era = m.era;
       for (const id of ['login']) $(id).classList.add('hidden');
-      for (const id of ['hud', 'era', 'hotbar', 'chat', 'help']) $(id).classList.remove('hidden');
+      for (const id of ['hud', 'era', 'chat', 'help']) $(id).classList.remove('hidden');
+      if (!touchDevice) $('hotbar').classList.remove('hidden');
       renderHotbar(); renderEra(); setInterval(() => send({ t: 'ping', c: performance.now() }), 2000); break;
     case 'zone': me = m.me; setZone(m.zone); px = me.x; py = me.y; break;
     case 'pong': rtt = rtt * 0.7 + (performance.now() - m.c) * 0.3; break;
@@ -102,8 +104,9 @@ function onSnap(m: Extract<S2C, { t: 'snap' }>) {
 
 // ---------- 입력 ----------
 function readInput() {
-  const nx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-  const ny = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  const ky = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  const nx = kx || joy.x, ny = ky || joy.y;
   if (nx !== mx || ny !== my) { mx = nx; my = ny; send({ t: 'in', seq: ++seq, mx, my }); }
 }
 const typing = () => document.activeElement?.tagName === 'INPUT';
@@ -239,6 +242,17 @@ function interp(c: CEnt, now: number) {
   const a = b[Math.max(0, i - 1)], d = b[i]; const k = d.t === a.t ? 1 : Math.max(0, Math.min(1, (t - a.t) / (d.t - a.t)));
   c.rx = a.x + (d.x - a.x) * k; c.ry = a.y + (d.y - a.y) * k;
 }
+/** 몬스터 시트: AI 에셋(3열×4행, 간격 0) 우선, 없으면 Reldens(3열×9행, 프레임 간격 2px). 0행(정면)을 걷기 애니메이션으로 쓴다. */
+function drawMonsterSprite(def: MonsterDef | undefined, id: string, sx: number, sy: number, now: number): boolean {
+  const ai = img(`/assets/ai/images/monster-${id}.png`);
+  let s: HTMLImageElement | null = ai, cols = 3, rows = 4, sp = 0;
+  if (!s && def?.sprite) { s = img(`${R}/sprites/monster-${def.sprite}.png`); rows = 9; sp = 2; }
+  if (!s) return false;
+  const fw = (s.naturalWidth - sp * (cols - 1)) / cols, fh = (s.naturalHeight - sp * (rows - 1)) / rows;
+  const fr = [1, 0, 1, 2][Math.floor(now / 200) % 4], k = Math.min(1.5, 52 / Math.max(fw, fh)) * (1 + Math.min(0.5, (def?.lv ?? 1) / 40));
+  ctx.drawImage(s, fr * (fw + sp), 0, fw, fh, sx - (fw * k) / 2, sy + 14 - fh * k, fw * k, fh * k);
+  return true;
+}
 function drawPlayerSprite(sx: number, sy: number, face: number, moving: boolean, name: string, self: boolean, hp?: number, mh?: number, dead?: boolean) {
   const s = img(`/assets/ai/images/player-sheet.png`) ?? img(`${R}/sprites/journeyman.png`);
   if (s) {
@@ -277,7 +291,7 @@ function frame() {
     if (c.k === 'p') drawPlayerSprite(sx, sy, c.face, c.moving > now - 250, c.d, false, c.hp, c.mh, ((c.f ?? 0) & 2) !== 0);
     else if (c.k === 'm') {
       const d = C.monsters.get(c.d); if (target === c.id) { ctx.strokeStyle = '#ff5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy + 8, 18, 8, 0, 0, 7); ctx.stroke(); }
-      emoji(d?.icon ?? '👾', sx, sy - 4, 30); label(sx, sy - 24, `${d?.name ?? c.d} Lv.${c.lv}`, '#ffb3b3'); if (c.hp !== undefined && c.mh) bar(sx, sy - 20, c.hp / c.mh, '#e44');
+      if (!drawMonsterSprite(d, c.d, sx, sy, now)) emoji(d?.icon ?? '👾', sx, sy - 4, 30); label(sx, sy - 40, `${d?.name ?? c.d} Lv.${c.lv}`, '#ffb3b3'); if (c.hp !== undefined && c.mh) bar(sx, sy - 36, c.hp / c.mh, '#e44');
     } else if (c.k === 'n') { emoji(C.npcs.get(c.d)?.icon ?? '🧑', sx, sy - 4, 32); label(sx, sy - 26, C.npcs.get(c.d)?.name ?? c.d, '#ffe9a0'); }
     else if (c.k === 'r') {
       const d = C.nodes.get(c.d); ctx.globalAlpha = (c.f ?? 0) & 4 ? 0.3 : 1;
@@ -297,8 +311,33 @@ setInterval(() => {
   while (acc >= TICK_MS) { acc -= TICK_MS; if (me.hp > 0 && (mx || my)) { const l = Math.hypot(mx, my), r = moveWithCollision(map, px, py, (mx / l) * PLAYER_SPEED * TICK_MS / 1000, (my / l) * PLAYER_SPEED * TICK_MS / 1000, PLAYER_RADIUS); px = r.x; py = r.y; myMoving = n; myFace = Math.abs(mx) >= Math.abs(my) && mx ? (mx < 0 ? 1 : 2) : (my < 0 ? 3 : 0); } }
 }, 10);
 
+// ---------- 터치 UI ----------
+const touchDevice = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+function setupTouch() {
+  if (!touchDevice) return;
+  document.body.classList.add('touch');
+  const pad = $('joypad'), knob = $('knob'); pad.classList.remove('hidden'); $('tbtns').classList.remove('hidden');
+  let id = -1;
+  const upd = (e: PointerEvent) => {
+    const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy), max = r.width / 2;
+    if (m > max) { dx = (dx / m) * max; dy = (dy / m) * max; }
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+    joy.x = Math.abs(dx) > max * 0.3 ? Math.sign(dx) : 0; joy.y = Math.abs(dy) > max * 0.3 ? Math.sign(dy) : 0;
+  };
+  pad.addEventListener('pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); upd(e); e.preventDefault(); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); });
+  const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; joy.x = joy.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  const bind = (bid: string, fn: () => void) => $(bid).addEventListener('pointerdown', (e) => { e.preventDefault(); if (me) fn(); });
+  bind('b-atk', attackNearest); bind('b-use', interactNearest);
+  bind('b-s1', () => useSkill(0)); bind('b-s2', () => useSkill(1)); bind('b-s3', () => useSkill(2));
+  bind('b-inv', () => togglePanel('inv')); bind('b-craft', () => togglePanel('side', 'craft')); bind('b-quest', () => togglePanel('side', 'quest'));
+  bind('b-chat', () => { const t = prompt('채팅 (/g 전체, /w 이름 귓속말)'); if (t) { ($('ci') as HTMLInputElement).value = t; submitChat(); } });
+  $('hotbar').classList.add('hidden');
+}
 (async () => {
-  await loadContent();
+  await loadContent(); setupTouch();
   $('bl').onclick = () => connect(false); $('bn').onclick = () => connect(true);
   ($('p') as HTMLInputElement).addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(false); });
   frame();

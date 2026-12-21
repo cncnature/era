@@ -7,8 +7,8 @@
 |---|---|---|
 | tileset-stone.png | 512x512, 32px 격자 | seamless top-down 2D RPG tileset, stone age: grass, dirt, sand, shallow water, rock, cave floor, hand-painted, flat colors, no text |
 | tileset-bronze.png | 512x512 | same grid, bronze age: packed earth, clay brick wall, stone road, torches |
-| player-sheet.png | 128x128, 4x4 (아래·왼·오른·위 × 4프레임) | top-down 2D RPG character walk cycle, prehistoric hunter, fur clothes, 32px per frame, transparent background |
-| monster-hare/boar/wolf/mammoth.png | 128x128, 4x4 | same style, one animal per sheet |
+| player-sheet.png | 3열×4행 (행: 아래·왼·오른·위, 열: 걷기 3프레임), 예) 96x128 | top-down 2D RPG character walk cycle, prehistoric hunter, fur clothes, 32px per frame, transparent background |
+| monster-<몬스터id>.png (예: monster-hare, boar, wolf, mammoth, bat, cave_bear, saber_cat) | 3열×4행, 0행(정면)만 사용, 프레임 간격 0 | same style, one animal per sheet |
 | ui-frame.png | 256x256 | stone-carved UI panel frame, 9-slice friendly |
 
 ## 음악 (assets/ai/audio/, MP3)

@@ -1,0 +1,32 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 타입 검사
+        run: npm run typecheck
+      - name: 시험 (콘텐츠 무결성 · 맵 연결성 · 서버 통합 · 5명 제한 · 시대 진화)
+        run: npm test
+      - name: 클라이언트 빌드
+        run: npm run build:client
+      - name: 서버 시동 점검 (3초 내 기동, 포트 응답)
+        run: |
+          PORT=18080 DB=/tmp/ci.db npx tsx src/server/main.ts > server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://localhost:18080/ >/dev/null && break; sleep 1; done
+          curl -fs http://localhost:18080/ | grep -q "Era Online"
+          curl -fs http://localhost:18080/content/eras.json | grep -q "구석기"
+          cat server.log

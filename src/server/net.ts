@@ -34,7 +34,7 @@ export function startNet(g: Game, o: NetOpts): { server: Server; close: () => vo
       res.writeHead(200, { 'Content-Type': MIME[extname(full)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(buf);
     } catch {
       // 선택적 AI 에셋(assets/ai)은 없으면 조용히 무시(204) — 클라이언트가 대체 에셋을 쓴다
-      if ((req.url ?? '').startsWith('/assets/ai/')) res.writeHead(204).end(); else res.writeHead(404).end('not found');
+      if ((req.url ?? '').startsWith('/assets/ai/') || req.url === '/favicon.ico') res.writeHead(204).end(); else res.writeHead(404).end('not found');
     }
   });
   const wss = new WebSocketServer({ server, maxPayload: 4096 });
