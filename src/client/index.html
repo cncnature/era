@@ -45,6 +45,9 @@ canvas{display:block}
 .nmtag small{font-size:10px;color:#c8b890}.nmtag.m{color:#ffd8b0}.nmtag.boss{color:#ff8aff;font-size:14px;font-weight:700}.nmtag.n{color:#9ef08f}.nmtag.p{color:#bfe4ff}.nmtag.sel{font-weight:700}
 .nmtag .it{color:#ffe7a0;font-size:11px}
 .hb{display:block;width:56px;height:4px;margin:2px auto 0;background:#200;border:1px solid #000}.hb b{display:block;height:100%;background:#e0473a}
+.banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:50;animation:bn 2.6s ease-out forwards}
+.banner b{display:block;font:900 54px Georgia,serif;letter-spacing:6px;color:#ffe9a0;text-shadow:0 0 18px #ff9a1a,0 0 40px #ff6a00,0 3px 0 #6a3a00}.banner span{font:700 22px sans-serif;color:#fff;text-shadow:0 0 8px #000}
+@keyframes bn{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%) scale(1)}}
 .dmg{position:absolute;left:0;top:0;font:800 20px sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000;white-space:nowrap}
 .dmg.mine{color:#ffef9a}.dmg.crit{font-size:28px;color:#ffb030}.dmg.hurt{color:#ff6a5a}.dmg.other{color:#ddd;font-size:15px}.dmg.heal{color:#7cff8a}.dmg.miss{color:#9ab;font-size:15px}
 #inv{right:200px;bottom:60px;width:300px}#inv-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:8px}

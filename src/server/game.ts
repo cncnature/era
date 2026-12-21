@@ -466,7 +466,7 @@ export class Game {
   wire(e: Ent): WireEnt {
     if (e instanceof Player) {
       const s = this.stats(e);
-      return { id: e.id, k: 'p', x: +e.x.toFixed(2), y: +e.y.toFixed(2), r: +e.r.toFixed(2), name: e.c.name, lv: e.c.lv, hp: Math.max(0, Math.round(100 * e.hp / s.maxHp)), model: this.c.classById.get(e.c.cls)!.model, st: e.st, tg: e.tg, cls: e.c.cls, title: this.c.classById.get(e.c.cls)!.name };
+      return { id: e.id, k: 'p', x: +e.x.toFixed(2), y: +e.y.toFixed(2), r: +e.r.toFixed(2), name: e.c.name, lv: e.c.lv, hp: Math.max(0, Math.round(100 * e.hp / s.maxHp)), model: this.c.classById.get(e.c.cls)!.model, st: e.st, tg: e.tg, cls: e.c.cls, title: this.c.classById.get(e.c.cls)!.name, wpn: e.c.equip?.weapon ?? undefined };
     }
     if (e instanceof Monster) {
       return { id: e.id, k: 'm', x: +e.x.toFixed(2), y: +e.y.toFixed(2), r: +e.r.toFixed(2), name: e.def.name, lv: e.def.lv, hp: Math.max(0, Math.round(100 * e.hp / e.def.hp)), model: e.def.model, st: e.st, tg: e.tg, boss: e.def.boss, aggro: e.def.aggro, scale: e.def.scale, tint: e.def.tint };

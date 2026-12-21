@@ -27,7 +27,7 @@ export interface WireEnt {
   x: number; y: number; r: number;            // 위치(m), 바라보는 방향(rad)
   name: string; lv: number; hp: number;       // hp: 0~100 %
   model: string; st: Act; tg: number;
-  title?: string; boss?: boolean; item?: string; n?: number; cls?: string; scale?: number; tint?: string; aggro?: boolean;
+  title?: string; wpn?: string; boss?: boolean; item?: string; n?: number; cls?: string; scale?: number; tint?: string; aggro?: boolean;
 }
 export type Act = 'idle' | 'run' | 'atk' | 'cast' | 'dead' | 'sit';
 

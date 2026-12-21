@@ -8,6 +8,11 @@ import type { WireEnt, Act } from '../shared/protocol';
 
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const gltfs = new Map<string, Promise<GLTF>>();
+import { buildWeapon, attachWeapon } from './weapons';
+import { Trail, runeTexture, dotTexture } from './vfx';
+import type { ItemDef } from '../shared/content';
+export const itemDefs = new Map<string, ItemDef>();
+
 export function loadModel(file: string): Promise<GLTF> {
   if (!gltfs.has(file)) gltfs.set(file, loader.loadAsync('/assets/models/' + file).then((g) => {
     for (const c of g.animations) {                     // 앞에 빈 시간이 있는 클립을 0초부터 시작하게
@@ -24,6 +29,9 @@ export class Actor {
   root = new THREE.Group(); body = new THREE.Group(); model: THREE.Object3D | null = null;
   mixer: THREE.AnimationMixer | null = null; clips = new Map<string, THREE.AnimationClip>();
   cur: THREE.AnimationAction | null = null; curName = ''; oneShotUntil = 0;
+  wpnObj?: THREE.Object3D; wpnShown?: string;
+  static fx: Effects | null = null; static scene: THREE.Scene | null = null;
+  mats: { m: THREE.MeshStandardMaterial; e: THREE.Color }[] = []; flashT = 0; flashCol = new THREE.Color(); trail?: Trail; swingUntil = 0; lastSpark = 0;
   samples: Sample[] = []; x = 0; y = 0; r = 0; data: WireEnt; def?: ModelDef; staticKind?: string; baseScale = 1; ready = false;
   tag: HTMLDivElement; hpbar?: HTMLDivElement; lastSt: Act = 'idle'; dieAt = 0;
   constructor(e: WireEnt, public models: Record<string, ModelDef>, tags: HTMLElement) {
@@ -46,12 +54,24 @@ export class Actor {
       if (def.hide?.some((h) => o.name.includes(h))) o.visible = false;
       if (def.tint || this.data.tint) { const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const tinted = mats.map((mt) => { const c = (mt as THREE.MeshStandardMaterial).clone(); c.color.multiply(new THREE.Color(this.data.tint ?? def.tint)); return c; }); mesh.material = Array.isArray(mesh.material) ? tinted : tinted[0]; } });
+    // 맞을 때 번쩍이게: 이 개체만의 재질 복사본(공유 재질이면 같은 몬스터가 다 같이 번쩍임)
+    if (this.data.k === 'p' || this.data.k === 'm') m.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      const list = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((mt) => (mt as THREE.MeshStandardMaterial).clone());
+      mesh.material = Array.isArray(mesh.material) ? list : list[0]; for (const mt of list) if (mt.emissive) this.mats.push({ m: mt, e: mt.emissive.clone() }); });
     // 키 맞추기: 기본 자세 상자 높이를 모델 정의 키(m)로
     this.mixer = new THREE.AnimationMixer(m); for (const c of g.animations) this.clips.set(c.name, c);
     const idle = def.anims.idle && this.clips.get(def.anims.idle); if (idle) { this.mixer.clipAction(idle).play(); this.mixer.update(0.01); }
     m.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(m, true); const hgt = Math.max(0.2, box.max.y - box.min.y);
     this.baseScale = (def.scale * (this.data.scale ?? 1)) / hgt; m.scale.setScalar(this.baseScale); m.position.y = -box.min.y * this.baseScale;
-    this.model = m; this.body.add(m); this.ready = true; this.cur = null; this.curName = ''; this.play(this.data.st, true);
+    this.model = m; this.body.add(m); this.ready = true; this.wpnShown = undefined; this.syncWeapon(); this.cur = null; this.curName = ''; this.play(this.data.st, true);
+  }
+  /** 장착 무기가 바뀌면 손에 쥔 모형을 갈아 끼운다 */
+  syncWeapon() {
+    if (!this.model || this.data.k !== 'p' || this.wpnShown === (this.data.wpn ?? '')) return;
+    this.wpnShown = this.data.wpn ?? ''; this.wpnObj?.removeFromParent(); this.wpnObj = undefined;
+    const it = this.data.wpn ? itemDefs.get(this.data.wpn) : undefined; if (!it) return;
+    const w = buildWeapon(/staff/.test(it.id) ? 'staff' : 'sword', it.grade ?? 'N');
+    if (attachWeapon(this.model, w)) this.wpnObj = w;
   }
   makeDrop() {
     const gold = this.data.item === 'adena';
@@ -83,12 +103,15 @@ export class Actor {
     const act = this.mixer.clipAction(clip); act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.setEffectiveTimeScale(speed);
     if (this.cur && this.cur !== act) act.crossFadeFrom(this.cur, 0.08, false); act.play(); this.cur = act; this.curName = name!;
     this.oneShotUntil = this.now() + (clip.duration / speed) * 1000 * (kind === 'hit' ? 0.7 : 0.92);
+    if ((kind === 'attack' || kind === 'spin') && this.wpnObj) this.swingUntil = this.oneShotUntil;
   }
+  flash(color: number) { this.flashT = this.now(); this.flashCol.set(color); }
   now() { return performance.now(); }
   push(e: WireEnt, t: number) {
     const prevSt = this.data.st; const hpChanged = e.hp !== this.data.hp || e.st !== this.data.st;
     this.data = e; this.samples.push({ t, x: e.x, y: e.y, r: e.r }); if (this.samples.length > 20) this.samples.shift();
     if (hpChanged) this.updateTag();
+    this.syncWeapon();
     if (e.st === 'dead' && prevSt !== 'dead') { this.dieAt = this.now(); this.oneShotUntil = 0; this.play('dead', true, 0.1); }
     else if (prevSt === 'dead' && e.st !== 'dead') { this.dieAt = 0; this.body.visible = true; this.body.position.y = 0; this.samples = [{ t, x: e.x, y: e.y, r: e.r }]; this.x = e.x; this.y = e.y; }
   }
@@ -106,6 +129,23 @@ export class Actor {
       const moving = this.data.st === 'run'; if (this.cur && moving && this.curName === this.def?.anims.run) this.cur.setEffectiveTimeScale(1.05);
       this.mixer.update(dt);
     }
+    // 맞은 순간 붉게/하얗게 번쩍
+    if (this.mats.length && this.flashT) { const k = Math.max(0, 1 - (t - this.flashT) / 160); for (const { m, e } of this.mats) m.emissive.copy(e).lerp(this.flashCol, k); if (!k) this.flashT = 0; }
+    // 무기: 휘두를 때 칼끝 궤적, A·S 등급은 칼날에서 불꽃이 튄다, 지팡이 구슬은 맥동
+    const w = this.wpnObj;
+    if (w && Actor.scene) {
+      const ud = w.userData as { base: number; tip: number; glow: number; grade: string; orb?: THREE.Mesh };
+      const swinging = t < this.swingUntil;
+      if (swinging || this.trail) {
+        if (!this.trail) this.trail = new Trail(Actor.scene, new THREE.Color(ud.glow).lerp(new THREE.Color(0xffffff), 0.35), 160);
+        this.trail.update(t, swinging ? w.localToWorld(new THREE.Vector3(0, ud.base, 0)) : null, swinging ? w.localToWorld(new THREE.Vector3(0, ud.tip, 0)) : null);
+      }
+      if ((ud.grade === 'A' || ud.grade === 'S' || ud.grade === 'B') && Actor.fx && t - this.lastSpark > (ud.grade === 'S' ? 90 : 200) && this.data.st !== 'dead') {
+        this.lastSpark = t; const p = w.localToWorld(new THREE.Vector3(0, ud.base + Math.random() * (ud.tip - ud.base), 0));
+        Actor.fx.particles(p, ud.glow, 2, 0.15, 0.5, 700, 0.07);
+      }
+      if (ud.orb) { const mt = ud.orb.material as THREE.MeshStandardMaterial; mt.emissiveIntensity = 1.2 + Math.sin(t / 220) * 0.5; }
+    }
     if (this.staticKind && this.model) {                               // 뼈대 없는 모델: 몸 흔들기로 생동감
       const k = t / 1000, st = this.data.st, m = this.model;
       if (st === 'dead') { m.rotation.z = Math.min(Math.PI / 2, (t - this.dieAt) / 300); }
@@ -116,7 +156,7 @@ export class Actor {
     if (this.data.st === 'dead' && this.dieAt && t - this.dieAt > 3500 && this.data.k === 'm') { this.body.position.y = -Math.min(1.5, (t - this.dieAt - 3500) / 1500); }
   }
   height(): number { return (this.def?.scale ?? 0.5) * (this.data.scale ?? 1); }
-  dispose() { this.tag.remove(); this.root.removeFromParent(); this.mixer?.stopAllAction(); }
+  dispose() { this.trail?.dispose(); this.tag.remove(); this.root.removeFromParent(); this.mixer?.stopAllAction(); }
 }
 
 // ---------- 효과 ----------
@@ -127,11 +167,11 @@ export class Effects {
   add(obj: THREE.Object3D, life: number, tick: Fx['tick']) { this.scene.add(obj); this.list.push({ obj, t0: performance.now(), life, tick }); }
   update() { const n = performance.now(); this.list = this.list.filter((f) => { const k = (n - f.t0) / f.life; if (k >= 1) { f.obj.removeFromParent(); f.obj.traverse((o: any) => { o.geometry?.dispose?.(); }); return false; } f.tick(k, f.obj); return true; }); }
   glowMat(color: number, op = 1) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
-  particles(pos: THREE.Vector3, color: number, n: number, spread: number, up: number, life: number, size = 0.12) {
+  particles(pos: THREE.Vector3, color: number, n: number, spread: number, up: number, life: number, size = 0.12, additive = true) {
     const g = new THREE.BufferGeometry(); const p = new Float32Array(n * 3), v: number[] = [];
     for (let i = 0; i < n; i++) { p.set([pos.x, pos.y, pos.z], i * 3); v.push((Math.random() - 0.5) * spread, Math.random() * up, (Math.random() - 0.5) * spread); }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color, size: size * 2.2, map: dotTexture(), transparent: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false }));
     this.add(pts, life, (k) => { const a = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < n; i++) a.setXYZ(i, pos.x + v[i * 3] * k, pos.y + v[i * 3 + 1] * k - k * k * 0.3, pos.z + v[i * 3 + 2] * k); a.needsUpdate = true; (pts.material as THREE.PointsMaterial).opacity = 1 - k; });
   }
   ring(pos: THREE.Vector3, color: number, r0: number, r1: number, life: number, y = 0.05) {
@@ -153,6 +193,35 @@ export class Effects {
     this.add(m, life, (k, o) => { o.scale.set(1 - k * 0.6, 1, 1 - k * 0.6); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); });
     this.particles(pos.clone().setY(pos.y + 0.2), color, 80, 1.6, 5, life, 0.1);
   }
+  /** 발밑에서 돌며 커졌다 사라지는 마법진 */
+  castCircle(pos: THREE.Vector3, color: number, ms: number, size = 1.4) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: runeTexture(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.copy(pos).setY(pos.y + 0.06);
+    this.add(m, Math.max(350, ms + 250), (k, o) => { const intro = Math.min(1, k * 5); o.scale.setScalar(size * (0.4 + 0.6 * intro)); o.rotation.z = k * 2.4;
+      ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = k > 0.8 ? (1 - k) * 5 : 0.9; });
+    this.particles(pos.clone().setY(pos.y + 0.1), color, 24, 1.6, 1.8, Math.max(500, ms), 0.06);
+  }
+  /** 치명타: 하얀 섬광 구 + 충격파 고리 */
+  burst(pos: THREE.Vector3, color: number) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), this.glowMat(0xffffff, 0.9)); s.position.copy(pos);
+    this.add(s, 220, (k, o) => { o.scale.setScalar(0.4 + k * 1.8); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k); });
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), this.glowMat(color)); r.position.copy(pos); r.lookAt(pos.clone().add(new THREE.Vector3(0, 1, 0.4)));
+    this.add(r, 320, (k, o) => { o.scale.setScalar(0.3 + k * 2.2); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - k; });
+    this.particles(pos, color, 40, 3, 1.6, 500, 0.09);
+  }
+  levelUp(pos: THREE.Vector3) {
+    this.pillar(pos, 0xffd060, 1800, 9); this.castCircle(pos, 0xffd060, 1400, 2.6);
+    for (let i = 0; i < 3; i++) setTimeout(() => this.ring(pos, 0xfff0a0, 0.4, 4 + i, 700, 0.1 + i * 0.6), i * 180);
+    this.particles(pos.clone().setY(pos.y + 1), 0xfff0a0, 120, 3, 5, 1600, 0.08);
+  }
+  teleport(pos: THREE.Vector3) { this.pillar(pos, 0x7ac8ff, 1000, 5); this.castCircle(pos, 0x7ac8ff, 700, 1.8); }
+  /** 몬스터가 쓰러질 때 영혼처럼 피어오르는 연기 */
+  soul(pos: THREE.Vector3, h: number) {
+    this.particles(pos.clone().setY(pos.y + h * 0.4), 0x2a2030, 26, 1.4 * Math.max(1, h / 2), 0.9, 1100, 0.22, false);
+    this.particles(pos.clone().setY(pos.y + h * 0.5), 0xb090ff, 18, 0.6, 2.6, 1500, 0.08);
+  }
+  dust(pos: THREE.Vector3, big = 1) { this.particles(pos.clone().setY(pos.y + 0.05), 0x8a7a60, 4, 0.5 * big, 0.35, 520, 0.14 * big, false); }
+  sparkle(pos: THREE.Vector3, color = 0xffe08a) { this.particles(pos.clone().setY(pos.y + 0.3), color, 22, 0.8, 1.6, 650, 0.07); this.ring(pos, color, 0.2, 0.9, 350); }
   play(fx: string, from: THREE.Vector3, to: () => THREE.Vector3, rotY: number) {
     const col: Record<string, number> = { slash_gold: 0xffd060, slash_red: 0xff5a3a, bolt_wind: 0x9ad8ff, bolt_ice: 0x7ad0ff, bolt_dark: 0xb05cff, bolt_poison: 0x7aff5a, heal: 0x60ff90, buff_red: 0xff6a3a, buff_blue: 0x6a8aff, whirl: 0xb08aff, flare: 0xff7a3a, wave_dark: 0xa040ff, breath_fire: 0xff6020 };
     const c = col[fx] ?? 0xffffff;

@@ -8,7 +8,7 @@ import type { S2C, C2S, Me, WireEnt, Ev } from '../shared/protocol';
 import type { ModelDef, SkillDef, ItemDef, ClassDef } from '../shared/content';
 import type { ZoneDef } from '../shared/mapgen';
 import { buildWorld, type World } from './world';
-import { Actor, Effects, loadModel } from './actors';
+import { Actor, Effects, loadModel, itemDefs } from './actors';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -43,7 +43,8 @@ function setLight(def: ZoneDef) {
 // ---------- 상태 ----------
 let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number } | null)[] = [], equip: Record<string, string | null> = {};
 const EQ_LABEL: [string, string][] = [['weapon', '무기'], ['helm', '투구'], ['chest', '상의'], ['legs', '하의'], ['gloves', '장갑'], ['boots', '신발'], ['neck', '목'], ['ear', '귀'], ['ring', '반지']];
-const actors = new Map<number, Actor>(); const fx = new Effects(scene);
+const actors = new Map<number, Actor>(); const fx = new Effects(scene); Actor.fx = fx; Actor.scene = scene;
+let shake = 0; const lastStep = new Map<number, number>(); const aggroSeen = new Set<number>(); let lastAura = 0;
 let serverDt = 0; const INTERP = 110; let dialog: Extract<S2C, { t: 'dialog' }> | null = null;
 const send = (m: C2S) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const tagsEl = $('tags');
@@ -232,6 +233,9 @@ $('btn-exit').onclick = () => { if (!confirm('저장하고 나갈까요?')) retu
 $('btn-snd').onclick = () => { audio.on = !audio.on; $('btn-snd').textContent = audio.on ? '🔊' : '🔈'; if (audio.on) audio.bgm?.play().catch(() => {}); else audio.bgm?.pause(); };
 
 // ---------- 네트워크 ----------
+function banner(big: string, small: string) {
+  const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = `<b>${big}</b><span>${small}</span>`; document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
 function onEvent(ev: Ev) {
   const A = (id: number) => actors.get(id);
   const pos = (id: number) => { const a = A(id); return a ? a.root.position.clone() : new THREE.Vector3(); };
@@ -241,6 +245,9 @@ function onEvent(ev: Ev) {
       const t = A(ev.t), a = A(ev.a);
       if (ev.miss) { floatText(t, '회피', 'miss'); break; }
       t?.oneShot('hit'); const mine = ev.a === myId, toMe = ev.t === myId;
+      t?.flash(ev.crit ? 0xffffff : t.data.k === 'p' ? 0xff2010 : 0xff5030);
+      if (t && ev.crit) fx.burst(t.root.position.clone().setY(t.root.position.y + t.height() * 0.6), 0xffc040);
+      if ((mine && ev.crit) || (toMe && ev.v > (me?.maxHp ?? 100) * 0.12)) shake = Math.min(0.35, shake + (ev.crit ? 0.22 : 0.15));
       floatText(t, ev.v.toLocaleString(), (ev.crit ? 'crit ' : '') + (toMe ? 'hurt' : mine ? 'mine' : 'other'));
       if (mine) { chat('dmg', '', `${t?.data.name ?? ''}에게 ${ev.v.toLocaleString()}의 피해${ev.crit ? ' (크리티컬!)' : ''}`); sfx(ev.crit ? 'crit' : 'hit', 0.4); }
       if (t && !ev.skill && a) fx.particles(t.root.position.clone().setY(t.root.position.y + t.height() * 0.6), ev.crit ? 0xffd060 : 0xff6040, ev.crit ? 30 : 12, 1.2, 1, 380, 0.08);
@@ -248,13 +255,14 @@ function onEvent(ev: Ev) {
     case 'heal': floatText(A(ev.t), '+' + ev.v, 'heal'); break;
     case 'cast': { const a = A(ev.a); const sk = C.skills.get(ev.skill);
       a?.oneShot(sk?.anim === 'spin' ? 'spin' : sk?.anim === 'shoot' ? 'shoot' : sk?.anim === 'attack' ? 'attack' : 'cast', sk ? 1 : 1);
-      if (a && (sk?.kind === 'magic' || sk?.kind === 'heal' || sk?.kind === 'buff' || !sk)) fx.ring(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xb05cff, 0.6, 1.3, Math.max(400, ev.ms), 0.05);
+      if (a && (sk?.kind === 'magic' || sk?.kind === 'heal' || sk?.kind === 'buff' || !sk)) fx.castCircle(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xb05cff, Math.max(400, ev.ms), a.data.boss ? 4 : 1.5);
+      else if (a) fx.ring(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xffd060, 0.5, 1.6, 300, 0.05);
       if (ev.a === myId) sfx('cast', 0.35); break; }
     case 'fx': { const a = A(ev.a); const sk = C.skills.get(ev.t === ev.a ? '' : ''); void sk;
       fx.play(ev.fx, pos(ev.a), () => pos(ev.t), a ? a.r : 0); break; }
-    case 'die': { const a = A(ev.id); if (a?.data.k === 'm') sfx('die', 0.4); if (ev.id === myId) { $('death').hidden = false; } break; }
-    case 'lvl': { const a = A(ev.id); if (a) fx.pillar(a.root.position, 0xffd060, 1500); if (ev.id === myId) { sysMsg(`레벨 업! Lv.${ev.lv}`); sfx('levelup', 0.6); } break; }
-    case 'pick': if (ev.by === myId) sfx('pickup', 0.4); break;
+    case 'die': { const a = A(ev.id); if (a?.data.k === 'm') { sfx('die', 0.4); fx.soul(a.root.position, a.height()); aggroSeen.delete(ev.id); } if (ev.id === myId) { $('death').hidden = false; } break; }
+    case 'lvl': { const a = A(ev.id); if (a) fx.levelUp(a.root.position); if (ev.id === myId) { sysMsg(`레벨 업! Lv.${ev.lv}`); sfx('levelup', 0.6); banner(`LEVEL UP!`, `Lv.${ev.lv}`); } break; }
+    case 'pick': { const d = A(ev.id); fx.sparkle(d ? d.root.position : pos(ev.by), d?.data.item === 'adena' ? 0xffd34a : 0x9fd8ff); if (ev.by === myId) sfx('pickup', 0.4); break; }
   }
 }
 function onMsg(m: S2C) {
@@ -262,13 +270,13 @@ function onMsg(m: S2C) {
   switch (m.t) {
     case 'err': $('lerr').textContent = m.msg; chat('sys', '', m.msg); break;
     case 'welcome': myId = m.id; me = m.me; $('login').hidden = true; $('hud').hidden = false; enterZone(m.zone.id); buildSlots(); chat('sys', '', `${m.zone.name}에 들어왔습니다. 땅을 누르면 이동, 몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격합니다.`); break;
-    case 'zone': enterZone(m.zone.id); sysMsg(m.zone.name); break;
+    case 'zone': enterZone(m.zone.id); sysMsg(m.zone.name); setTimeout(() => { const pl = actors.get(myId); if (pl) fx.teleport(pl.root.position); }, 350); break;
     case 'snap': {
       serverDt = serverDt ? serverDt * 0.9 + (now - performance.now()) * 0.1 : 0;
       const prevSkills = me?.skills.join(); me = m.me; if (prevSkills !== me.skills.join()) buildSlots();
       for (const e of m.add) { let a = actors.get(e.id); if (!a) { a = new Actor(e, C.models, tagsEl); actors.set(e.id, a); scene.add(a.root); a.samples = [{ t: now - 1, x: e.x, y: e.y, r: e.r }]; } a.push(e, now); }
-      for (const id of m.rm) { actors.get(id)?.dispose(); actors.delete(id); }
       for (const ev of m.ev) onEvent(ev);
+      for (const id of m.rm) { actors.get(id)?.dispose(); actors.delete(id); }
       renderMe(); break; }
     case 'inv': inv = m.items; equip = m.equip ?? {}; renderSlots(); if (!$('inv').hidden) renderInv(); break;
     case 'chat': chat(m.ch, m.from, m.msg); if (m.ch === 'sys' && /쓰러뜨렸|레벨|배웠/.test(m.msg)) sysMsg(m.msg); break;
@@ -285,7 +293,7 @@ function enterZone(id: string) {
 let cls = 'human_fighter';
 async function boot() {
   const [models, skills, items, zones, classes] = await Promise.all(['models', 'skills', 'items', 'zones', 'classes'].map((f) => fetch(`/content/${f}.json`).then((r) => r.json())));
-  C.models = models; skills.forEach((s: SkillDef) => C.skills.set(s.id, s)); items.forEach((s: ItemDef) => C.items.set(s.id, s)); zones.forEach((z: ZoneDef) => C.zones.set(z.id, z)); C.classes = classes;
+  C.models = models; skills.forEach((s: SkillDef) => C.skills.set(s.id, s)); items.forEach((s: ItemDef) => { C.items.set(s.id, s); itemDefs.set(s.id, s); }); zones.forEach((z: ZoneDef) => C.zones.set(z.id, z)); C.classes = classes;
   $('classes').innerHTML = classes.map((k: ClassDef) => `<button data-c="${k.id}" class="${k.id === cls ? 'on' : ''}"><b>${k.name}</b><small>${esc(k.desc)}</small></button>`).join('');
   $('classes').querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.onclick = () => { cls = b.dataset.c!; $('classes').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
   // 모델 미리 받기(진행 막대)
@@ -312,13 +320,23 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta()), now = performance.now(), renderT = now - INTERP;
   if (world) {
     world.update(now / 1000);
-    for (const a of actors.values()) a.update(dt, renderT, world.height);
+    for (const a of actors.values()) {
+      a.update(dt, renderT, world.height);
+      if (a.data.k === 'd' || a.data.k === 'n') continue;
+      const near = camera.position.distanceToSquared(a.root.position) < 900;
+      // 발걸음 먼지
+      if (near && a.data.st === 'run' && now - (lastStep.get(a.data.id) ?? 0) > (a.data.boss ? 420 : 280)) { lastStep.set(a.data.id, now); fx.dust(a.root.position, a.data.boss ? 3 : Math.max(0.8, a.height() / 1.8)); }
+      // 나를 노리기 시작한 몬스터 머리 위 '!'
+      if (a.data.k === 'm' && a.data.st !== 'dead') { if (a.data.tg === myId && !aggroSeen.has(a.data.id)) { aggroSeen.add(a.data.id); floatText(a, '!', 'hurt'); } else if (a.data.tg !== myId) aggroSeen.delete(a.data.id); }
+    }
     const pl = actors.get(myId);
     if (pl) {
       const tx = pl.x, ty = pl.root.position.y + 1.4, tz = pl.y;
       const cx = tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cz = tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
       let cy = ty + Math.sin(cam.pitch) * cam.dist; cy = Math.max(cy, world.height(cx, cz) + 1.2);
       camera.position.lerp(v3.set(cx, cy, cz), 1 - Math.pow(0.0001, dt)); camera.lookAt(tx, ty, tz);
+      if (shake > 0.002) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.002, dt); }
+      if (me?.buffs.length && now - lastAura > 220) { lastAura = now; fx.particles(pl.root.position.clone().setY(pl.root.position.y + 0.2 + Math.random()), 0xff9a4a, 3, 0.9, 1.4, 900, 0.06); }
       sun.target.position.set(tx, ty, tz); sun.position.copy(sun.target.position).add((sky.material.uniforms.sunPosition.value as THREE.Vector3).clone().multiplyScalar(60));
     }
     // 선택 고리

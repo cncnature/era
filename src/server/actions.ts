@@ -82,5 +82,7 @@ function cheat(g: Game, p: Player, msg: string) {
   if (c === 'lv') { p.c.lv = Math.max(1, Math.min(60, Number(a) || 1)); p.c.exp = 0; const s = g.stats(p); p.hp = s.maxHp; p.mp = s.maxMp; p.touch(); }
   if (c === 'go' && g.zones.has(a)) g.teleport(p, a, Number(b) || 10, Number(d) || 10);
   if (c === 'adena') g.give(p, ADENA, Number(a) || 1000);
+  if (c === 'give' && g.c.itemById.has(a)) { g.give(p, a, Number(b) || 1); }
+  if (c === 'wear' && g.c.itemById.get(a)?.slot) { g.give(p, a, 1); g.equip(p, p.c.inv.findIndex((x) => x?.id === a)); }
   sys(p, '치트: ' + msg);
 }
