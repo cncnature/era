@@ -1,0 +1,20 @@
+[
+  { "id": "hearth", "name": "모닥불 마을", "w": 56, "h": 56, "seed": 11, "water": 0.22, "rocks": 0.1, "safe": true,
+    "spawn": { "x": 28, "y": 28 },
+    "portals": [ { "x": 52, "y": 28, "to": "wilds", "tx": 4, "ty": 40, "label": "들판으로" } ],
+    "clear": [ { "x": 28, "y": 28, "r": 9 } ] },
+  { "id": "wilds", "name": "사냥 들판", "w": 96, "h": 96, "seed": 23, "water": 0.2, "rocks": 0.12,
+    "spawn": { "x": 6, "y": 40 },
+    "portals": [ { "x": 3, "y": 40, "to": "hearth", "tx": 50, "ty": 28, "label": "마을로" },
+                 { "x": 90, "y": 60, "to": "cavern", "tx": 6, "ty": 30, "label": "동굴로" },
+                 { "x": 48, "y": 92, "to": "highlands", "tx": 48, "ty": 4, "minEra": 2, "label": "고원으로 (청동기 이상)" } ],
+    "clear": [ { "x": 6, "y": 40, "r": 5 } ] },
+  { "id": "cavern", "name": "어둠 동굴", "w": 64, "h": 64, "seed": 37, "water": 0.1, "rocks": 0.3,
+    "spawn": { "x": 6, "y": 30 },
+    "portals": [ { "x": 3, "y": 30, "to": "wilds", "tx": 88, "ty": 60, "label": "들판으로" } ],
+    "clear": [ { "x": 6, "y": 30, "r": 4 } ] },
+  { "id": "highlands", "name": "바람 고원", "w": 96, "h": 96, "seed": 51, "water": 0.12, "rocks": 0.15,
+    "spawn": { "x": 48, "y": 6 },
+    "portals": [ { "x": 48, "y": 3, "to": "wilds", "tx": 48, "ty": 90, "label": "들판으로" } ],
+    "clear": [ { "x": 48, "y": 6, "r": 5 } ] }
+]

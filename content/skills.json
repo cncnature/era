@@ -1,0 +1,5 @@
+[
+  { "id": "power_strike", "name": "강타", "icon": "💥", "lv": 1, "cd": 6, "mult": 2.2, "range": 2.2, "type": "hit" },
+  { "id": "mend", "name": "응급 처치", "icon": "💚", "lv": 3, "cd": 15, "heal": 0.35, "type": "heal" },
+  { "id": "whirl", "name": "회전 타격", "icon": "🌀", "lv": 6, "cd": 10, "mult": 1.2, "radius": 2.6, "type": "aoe" }
+]

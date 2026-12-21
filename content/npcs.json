@@ -1,0 +1,6 @@
+[
+  { "id": "elder", "name": "장로 우가", "icon": "🧓", "zone": "hearth", "x": 26, "y": 26, "text": "불이 꺼지지 않게 마을을 도와주게, 젊은이.", "quests": ["first_hunt", "flint_gather", "boar_trouble", "wolf_pack"] },
+  { "id": "monument", "name": "시대의 석상", "icon": "🗿", "zone": "hearth", "x": 30, "y": 26, "text": "재료를 바치면 모두의 시대가 앞으로 나아갑니다.", "monument": true, "quests": ["era_call"] },
+  { "id": "trader", "name": "조개 상인", "icon": "🧑‍🌾", "zone": "hearth", "x": 30, "y": 31, "text": "조개껍데기로 거래하지요.", "shop": [ { "item": "berry", "price": 2 }, { "item": "cooked_meat", "price": 10 }, { "item": "stone_pick", "price": 12 }, { "item": "poultice", "price": 25 } ], "quests": [] },
+  { "id": "smith", "name": "대장장이 칼", "icon": "👨‍🏭", "zone": "hearth", "x": 25, "y": 31, "text": "광석을 가져오면 무기가 되지.", "quests": ["bear_hunt", "ore_run"] }
+]

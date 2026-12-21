@@ -1,0 +1,25 @@
+{
+  "name": "era-online",
+  "version": "0.1.0",
+  "description": "Era Online - 시대가 함께 진화하는 웹 MMORPG (권위 서버, Node.js + TypeScript)",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "dev": "npm run build:client && tsx src/server/main.ts",
+    "start": "npm run build:client && tsx src/server/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "bots": "tsx src/bot/loadtest.ts"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.0",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
