@@ -41,7 +41,8 @@ function setLight(def: ZoneDef) {
 }
 
 // ---------- 상태 ----------
-let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number } | null)[] = [], equip: Record<string, string | null> = {};
+let enc: Record<string, number> = {}, enchantSlot = -1, tradeOpen = false, clanState: Extract<S2C, { t: 'clan' }> = { t: 'clan', name: null }, askId = 0;
+let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number; e?: number } | null)[] = [], equip: Record<string, string | null> = {};
 const EQ_LABEL: [string, string][] = [['weapon', '무기'], ['helm', '투구'], ['chest', '상의'], ['legs', '하의'], ['gloves', '장갑'], ['boots', '신발'], ['neck', '목'], ['ear', '귀'], ['ring', '반지']];
 const actors = new Map<number, Actor>(); const fx = new Effects(scene); Actor.fx = fx; Actor.scene = scene;
 let shake = 0; const lastStep = new Map<number, number>(); const aggroSeen = new Set<number>(); let lastAura = 0;
@@ -85,6 +86,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 function act(a: Actor) {
   const k = a.data.k;
   if (k === 'm' && a.data.st !== 'dead') send({ t: 'attack', id: a.data.id });
+  else if (k === 'p' && a.data.pvp && me?.pvp && a.data.id !== myId) send({ t: 'attack', id: a.data.id });
   else if (k === 'n') send({ t: 'talk', id: a.data.id });
   else if (k === 'd') send({ t: 'pickup', id: a.data.id });
 }
@@ -126,11 +128,14 @@ addEventListener('keydown', (e) => {
   if (/^[1-9]$/.test(e.key)) { useSlot(+e.key - 1); return; }
   if (e.key === '0' || e.key === '-' || e.key === '=') { useSlot({ '0': 9, '-': 10, '=': 11 }[e.key]!); return; }
   const k = e.key.toLowerCase();
+  if (k === 'escape' && enchantSlot >= 0) { setEnchant(-1); return; }
   if (k === 'escape') { if (dialog || !$('inv').hidden || !$('credits').hidden) { closeDialog(); $('inv').hidden = true; $('credits').hidden = true; } else send({ t: 'target', id: 0 }); }
   if (k === 'i' || k === 'tab') { e.preventDefault(); $('inv').hidden = !$('inv').hidden; renderInv(); }
   if (k === 'x') send({ t: 'sit' }); if (k === 'z') send({ t: 'pickup', id: 0 }); if (k === 's') send({ t: 'stop' });
   if (k === 'f') useSlot(0);
   if (k === 'a') send({ t: 'auto', on: !me.auto });
+  if (k === 'p') send({ t: 'pvp', on: !me.pvp });
+  if (k === 'c') { $('clanw').hidden = !$('clanw').hidden; renderClan(); }
   if (k === 'q') cam.yaw += 0.25; if (k === 'e') cam.yaw -= 0.25;
 });
 
@@ -153,7 +158,11 @@ function renderMe() {
   $('tg').hidden = !t;
   if (t) { $('tg-name').textContent = t.data.name; $('tg-lv').textContent = t.data.k === 'm' ? `Lv.${t.data.lv}` : t.data.k === 'n' ? t.data.title ?? '' : t.data.k === 'p' ? `Lv.${t.data.lv}` : '';
     $('tg-name').style.color = t.data.k === 'm' ? (t.data.lv > me.lv + 3 ? '#ff5a4a' : t.data.lv < me.lv - 5 ? '#9ab0c0' : '#ffd08a') : t.data.k === 'n' ? '#9ef08f' : '#8fd2ff';
-    bar('b-tg', t.data.hp, 100, t.data.st === 'dead' ? '쓰러짐' : `${t.data.hp}%`); }
+    bar('b-tg', t.data.hp, 100, t.data.st === 'dead' ? '쓰러짐' : `${t.data.hp}%`);
+    if (t.data.k === 'p' && t.data.pvp) $('tg-name').style.color = '#ff7aff';
+    if (t.data.k === 'e') $('tg-lv').textContent = `${t.data.owner ?? ''}의 펫`; }
+  $('tg-act').hidden = !(t && t.data.k === 'p' && t.data.id !== myId);
+  $('btn-pvp').classList.toggle('on', !!me.pvp); $('btn-pvp').textContent = me.pvp ? '🩸 PvP 켬' : '🩸 PvP';
   // 시전 막대
   $('btn-auto').classList.toggle('on', !!me.auto); $('btn-auto').textContent = me.auto ? '⚔ 자동 중' : '⚔ 자동';
   $('castbar').hidden = !me.cast;
@@ -164,14 +173,19 @@ function renderMe() {
 }
 function renderInv() {
   $('inv-grid').innerHTML = inv.map((s, i) => { if (!s) return '<div class="cell"></div>'; const d = C.items.get(s.id)!;
-    return `<div class="cell${d.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-i="${i}" title="${esc(d.name)} — ${esc(d.desc)}"><span>${d.icon}</span>${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }).join('');
+    return `<div class="cell${d.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-i="${i}" title="${s.e ? '+' + s.e + ' ' : ''}${esc(d.name)} — ${esc(d.desc)}"><span>${d.icon}</span>${s.e ? `<i class="en">+${s.e}</i>` : ''}${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }).join('');
   $('eq').innerHTML = EQ_LABEL.map(([k, lb]) => { const id = equip[k]; const d = id ? C.items.get(id) : undefined;
-    return `<div class="cell${d?.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-eq="${k}" title="${d ? esc(d.name) + ' — ' + esc(d.desc) + ' (클릭: 벗기)' : lb}"><i>${lb}</i>${d ? d.icon : ''}</div>`; }).join('');
-  $('eq').querySelectorAll<HTMLElement>('.cell[data-eq]').forEach((el) => el.onclick = () => { if (equip[el.dataset.eq!]) send({ t: 'unequip', slot: el.dataset.eq! }); });
+    return `<div class="cell${d?.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-eq="${k}" title="${d ? (enc[k] ? '+' + enc[k] + ' ' : '') + esc(d.name) + ' — ' + esc(d.desc) + ' (클릭: 벗기)' : lb}"><i>${enc[k] ? '+' + enc[k] : lb}</i>${d ? d.icon : ''}</div>`; }).join('');
+  $('eq').querySelectorAll<HTMLElement>('.cell[data-eq]').forEach((el) => el.onclick = () => { const k = el.dataset.eq!; if (!equip[k]) return; if (enchantSlot >= 0) { send({ t: 'enchant', scroll: enchantSlot, eq: k }); setEnchant(-1); } else send({ t: 'unequip', slot: k }); });
   if (me) $('eq-st').innerHTML = `물공 <b>${me.pAtk}</b> 마공 <b>${me.mAtk}</b> 물방 <b>${me.pDef}</b> 마방 <b>${me.mDef}</b> HP <b>${me.maxHp}</b> MP <b>${me.maxMp}</b>`;
   $('inv-grid').querySelectorAll<HTMLElement>('.cell[data-i]').forEach((el) => {
-    el.ondblclick = () => { const s = inv[+el.dataset.i!]; send(s && C.items.get(s.id)?.slot ? { t: 'equip', slot: +el.dataset.i! } : { t: 'use', slot: +el.dataset.i! }); };
-    el.oncontextmenu = (e) => { e.preventDefault(); if (dialog?.shop) { const s = inv[+el.dataset.i!]; if (s) send({ t: 'sell', npc: dialog.npc, slot: +el.dataset.i!, n: s.n }); } };
+    el.ondblclick = () => { const s = inv[+el.dataset.i!]; const d = s && C.items.get(s.id); if (!d) return;
+      if (d.enchant) return setEnchant(+el.dataset.i!);
+      send(d.slot ? { t: 'equip', slot: +el.dataset.i! } : { t: 'use', slot: +el.dataset.i! }); };
+    el.onclick = () => { if (enchantSlot < 0) return; const s = inv[+el.dataset.i!]; if (s && C.items.get(s.id)?.slot) { send({ t: 'enchant', scroll: enchantSlot, inv: +el.dataset.i! }); setEnchant(-1); } };
+    el.oncontextmenu = (e) => { e.preventDefault();
+      if (tradeOpen) { const s = inv[+el.dataset.i!]; if (!s) return; let n = s.n; if (s.n > 1) { const v = prompt(`몇 개 올릴까요? (최대 ${s.n})`, String(s.n)); if (!v) return; n = Math.max(1, Math.min(s.n, Math.floor(+v) || 1)); } send({ t: 'trade', op: 'add', slot: +el.dataset.i!, n }); return; }
+      if (dialog?.shop) { const s = inv[+el.dataset.i!]; if (s) send({ t: 'sell', npc: dialog.npc, slot: +el.dataset.i!, n: s.n }); } };
   });
   $('inv-adena').textContent = (me?.adena ?? 0).toLocaleString();
 }
@@ -205,7 +219,7 @@ function drawMinimap() {
   if (!mmBase || !me || !world) return; const pl = actors.get(myId); if (!pl) return; const S = mm.width, zoom = 2.2, R = S / 2;
   mmg.save(); mmg.clearRect(0, 0, S, S); mmg.beginPath(); mmg.arc(R, R, R, 0, 7); mmg.clip(); mmg.fillStyle = '#111'; mmg.fillRect(0, 0, S, S);
   mmg.translate(R, R); mmg.rotate(cam.yaw + Math.PI); mmg.scale(zoom, zoom); mmg.translate(-pl.x, -pl.y); mmg.imageSmoothingEnabled = false; mmg.drawImage(mmBase, 0, 0);
-  for (const a of actors.values()) { if (a.data.st === 'dead' || a === pl) continue; mmg.fillStyle = a.data.k === 'm' ? (a.data.boss ? '#ff40ff' : '#ff4a3a') : a.data.k === 'n' ? '#7cff6a' : a.data.k === 'p' ? '#6ac8ff' : '#ffd34a'; mmg.beginPath(); mmg.arc(a.x, a.y, a.data.boss ? 2 : 1.1, 0, 7); mmg.fill(); }
+  for (const a of actors.values()) { if (a.data.st === 'dead' || a === pl) continue; mmg.fillStyle = a.data.k === 'm' ? (a.data.boss ? '#ff40ff' : '#ff4a3a') : a.data.k === 'n' ? '#7cff6a' : a.data.k === 'p' ? (a.data.pvp ? '#ff7aff' : '#6ac8ff') : a.data.k === 'e' ? '#9ef08f' : '#ffd34a'; mmg.beginPath(); mmg.arc(a.x, a.y, a.data.boss ? 2 : 1.1, 0, 7); mmg.fill(); }
   for (const p of world.def.portals) { mmg.strokeStyle = '#8fd0ff'; mmg.lineWidth = 0.6; mmg.beginPath(); mmg.arc(p.x, p.y, 2, 0, 7); mmg.stroke(); }
   mmg.restore(); mmg.fillStyle = '#fff'; mmg.beginPath(); mmg.moveTo(R, R - 6); mmg.lineTo(R - 4, R + 4); mmg.lineTo(R + 4, R + 4); mmg.fill();
   $('mapn').textContent = `${world.def.name} (${pl.x.toFixed(0)}, ${pl.y.toFixed(0)})`;
@@ -233,6 +247,45 @@ $('btn-exit').onclick = () => { if (!confirm('저장하고 나갈까요?')) retu
 $('btn-snd').onclick = () => { audio.on = !audio.on; $('btn-snd').textContent = audio.on ? '🔊' : '🔈'; if (audio.on) audio.bgm?.play().catch(() => {}); else audio.bgm?.pause(); };
 
 // ---------- 네트워크 ----------
+function setEnchant(i: number) { enchantSlot = i; $('enchant-hint').hidden = i < 0; if (i >= 0) { $('inv').hidden = false; renderInv(); } }
+function answerAsk(yes: boolean) { if (askId) send({ t: 'answer', id: askId, yes }); askId = 0; $('ask').hidden = true; }
+$('ask-y').onclick = () => answerAsk(true); $('ask-n').onclick = () => answerAsk(false);
+function renderParty(ms: Extract<S2C, { t: 'party' }>['members']) {
+  $('party').hidden = !ms.length; const lead = ms.find((x) => x.leader)?.id === myId;
+  $('party-list').innerHTML = ms.map((x) => `<div class="pm">${x.leader ? '👑 ' : ''}<b>${esc(x.name)}</b> <small>Lv.${x.lv}</small>${lead && x.id !== myId ? `<span class="k" data-k="${x.id}" title="추방">✕</span>` : ''}
+    <div class="bar" style="--c:#c03030"><i style="width:${x.hp}%;background:#c83a2a"></i><b></b></div><div class="bar"><i style="width:${x.mp}%;background:#2a6ac8"></i><b></b></div></div>`).join('');
+  $('party-list').querySelectorAll<HTMLElement>('[data-k]').forEach((el) => el.onclick = () => send({ t: 'party', op: 'kick', id: +el.dataset.k! }));
+}
+$('party-x').onclick = () => send({ t: 'party', op: 'leave' });
+function renderClan() {
+  const c = clanState; const b = $('clan-body');
+  if (!c.name) { b.innerHTML = `<p>혈맹이 없습니다. 이름을 정해 새 혈맹을 세울 수 있습니다. (10만 아데나)</p><input id="clan-nm" maxlength="8" placeholder="혈맹 이름 2~8자"> <button class="btn" id="clan-mk">창설</button><p style="color:#9a8a6a;font-size:11px">다른 혈맹 군주가 초대하면 가입할 수 있습니다.</p>`;
+    $('clan-mk').onclick = () => send({ t: 'clan', op: 'create', name: ($('clan-nm') as HTMLInputElement).value }); return; }
+  const lord = c.leader === me?.name;
+  b.innerHTML = `<div style="font-size:16px;color:#c8a0ff;margin-bottom:6px">🛡 ${esc(c.name)} <small style="color:#9a8a6a">군주 ${esc(c.leader ?? '')}</small></div>` +
+    (c.members ?? []).map((x) => `<div class="m"><span class="${x.on ? 'on' : 'off'}">${x.on ? '●' : '○'} ${esc(x.name)}${x.on ? ` <small>Lv.${x.lv}</small>` : ''}</span>${lord && x.name !== me?.name ? `<a href="#" data-kick="${esc(x.name)}" style="color:#a88">추방</a>` : ''}</div>`).join('') +
+    `<p style="font-size:11px;color:#9a8a6a">혈맹 대화: 채팅 앞에 @ · 파티 대화: # · 초대: 사람을 선택하고 '혈맹 초대'</p>` + (lord ? `<button class="btn" id="clan-del">혈맹 해산</button>` : `<button class="btn" id="clan-out">탈퇴</button>`);
+  b.querySelectorAll<HTMLElement>('[data-kick]').forEach((el) => el.onclick = (e) => { e.preventDefault(); if (confirm(`${el.dataset.kick} 님을 추방할까요?`)) send({ t: 'clan', op: 'kick', name: el.dataset.kick! }); });
+  const del = document.getElementById('clan-del'); if (del) del.onclick = () => { if (confirm('혈맹을 해산할까요?')) send({ t: 'clan', op: 'disband' }); };
+  const out = document.getElementById('clan-out'); if (out) out.onclick = () => { if (confirm('혈맹을 탈퇴할까요?')) send({ t: 'clan', op: 'leave' }); };
+}
+$('btn-clan').onclick = () => { $('clanw').hidden = !$('clanw').hidden; renderClan(); }; $('clan-x').onclick = () => ($('clanw').hidden = true);
+function tcell(s: { id: string; n: number; e?: number }, i: number, mine: boolean) { const d = C.items.get(s.id)!;
+  return `<div class="cell${d.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" ${mine ? `data-r="${i}"` : ''} title="${s.e ? '+' + s.e + ' ' : ''}${esc(d.name)} ×${s.n}"><span>${d.icon}</span>${s.e ? `<i class="en">+${s.e}</i>` : ''}${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }
+function renderTrade(m: Extract<S2C, { t: 'trade' }>) {
+  tradeOpen = m.open; $('trade').hidden = !m.open; if (!m.open) return;
+  $('inv').hidden = false; renderInv();
+  $('tr-with').textContent = m.with ?? ''; $('tr-mine').innerHTML = (m.mine ?? []).map((s, i) => tcell(s, i, true)).join(''); $('tr-theirs').innerHTML = (m.theirs ?? []).map((s, i) => tcell(s, i, false)).join('');
+  $('tr-mine').querySelectorAll<HTMLElement>('[data-r]').forEach((el) => el.onclick = () => send({ t: 'trade', op: 'remove', idx: +el.dataset.r! }));
+  const ad = $('tr-ad') as HTMLInputElement; if (document.activeElement !== ad) ad.value = String(m.myAdena ?? 0);
+  $('tr-thad').textContent = (m.theirAdena ?? 0).toLocaleString(); $('tr-myok').textContent = m.myOk ? '✔ 확인함' : ''; $('tr-thok').textContent = m.theirOk ? '✔ 확인함' : '';
+  ($('tr-ok') as HTMLButtonElement).textContent = m.myOk ? '상대 확인 기다리는 중…' : '확인';
+}
+($('tr-ad') as HTMLInputElement).onchange = () => send({ t: 'trade', op: 'adena', n: +($('tr-ad') as HTMLInputElement).value || 0 });
+$('tr-ok').onclick = () => send({ t: 'trade', op: 'ok' }); $('tr-x').onclick = () => send({ t: 'trade', op: 'cancel' });
+$('btn-pvp').onclick = () => send({ t: 'pvp', on: !me?.pvp });
+$('tg-act').querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.onclick = () => { const id = me?.target ?? 0; if (!id) return; const a = b.dataset.a;
+  if (a === 'party') send({ t: 'party', op: 'invite', id }); else if (a === 'trade') send({ t: 'trade', op: 'req', id }); else if (a === 'clan') send({ t: 'clan', op: 'invite', id }); else send({ t: 'attack', id }); });
 function banner(big: string, small: string) {
   const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = `<b>${big}</b><span>${small}</span>`; document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
 }
@@ -258,7 +311,12 @@ function onEvent(ev: Ev) {
       if (a && (sk?.kind === 'magic' || sk?.kind === 'heal' || sk?.kind === 'buff' || !sk)) fx.castCircle(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xb05cff, Math.max(400, ev.ms), a.data.boss ? 4 : 1.5);
       else if (a) fx.ring(a.root.position, sk ? parseInt(sk.color.slice(1), 16) : 0xffd060, 0.5, 1.6, 300, 0.05);
       if (ev.a === myId) sfx('cast', 0.35); break; }
-    case 'fx': { const a = A(ev.a); const sk = C.skills.get(ev.t === ev.a ? '' : ''); void sk;
+    case 'fx': { const a = A(ev.a);
+      if (ev.fx.startsWith('enchant') || ev.fx === 'summon') { const p0 = pos(ev.a);
+        if (ev.fx === 'enchant_fail') { fx.particles(p0.clone().setY(p0.y + 1), 0x6a6a7a, 40, 1.5, 0.6, 900, 0.16, false); fx.ring(p0, 0x8a2a2a, 0.3, 1.6, 600); if (ev.a === myId) sysMsg('강화 실패…'); }
+        else if (ev.fx === 'summon') { fx.castCircle(p0, 0x9ef08f, 600, 1.4); fx.particles(p0.clone().setY(p0.y + 0.5), 0x9ef08f, 40, 1, 2, 800); }
+        else { const big = ev.fx === 'enchant_great'; fx.pillar(p0, big ? 0xff7a1a : 0x7ab8ff, 1200, big ? 7 : 4); fx.burst(p0.clone().setY(p0.y + 1.2), big ? 0xffb040 : 0x9ad8ff); if (ev.a === myId) { sfx('levelup', 0.5); banner('강화 성공!', ''); } }
+        break; } const sk = C.skills.get(ev.t === ev.a ? '' : ''); void sk;
       fx.play(ev.fx, pos(ev.a), () => pos(ev.t), a ? a.r : 0); break; }
     case 'die': { const a = A(ev.id); if (a?.data.k === 'm') { sfx('die', 0.4); fx.soul(a.root.position, a.height()); aggroSeen.delete(ev.id); } if (ev.id === myId) { $('death').hidden = false; } break; }
     case 'lvl': { const a = A(ev.id); if (a) fx.levelUp(a.root.position); if (ev.id === myId) { sysMsg(`레벨 업! Lv.${ev.lv}`); sfx('levelup', 0.6); banner(`LEVEL UP!`, `Lv.${ev.lv}`); } break; }
@@ -270,6 +328,10 @@ function onMsg(m: S2C) {
   switch (m.t) {
     case 'err': $('lerr').textContent = m.msg; chat('sys', '', m.msg); break;
     case 'welcome': myId = m.id; me = m.me; $('login').hidden = true; $('hud').hidden = false; enterZone(m.zone.id); buildSlots(); chat('sys', '', `${m.zone.name}에 들어왔습니다. 땅을 누르면 이동, 몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격합니다.`); break;
+    case 'ask': askId = m.id; $('ask-t').textContent = m.text; $('ask').hidden = false; sfx('cast', 0.3); break;
+    case 'party': renderParty(m.members); break;
+    case 'clan': clanState = m; if (!$('clanw').hidden) renderClan(); break;
+    case 'trade': renderTrade(m); break;
     case 'zone': enterZone(m.zone.id); sysMsg(m.zone.name); setTimeout(() => { const pl = actors.get(myId); if (pl) fx.teleport(pl.root.position); }, 350); break;
     case 'snap': {
       serverDt = serverDt ? serverDt * 0.9 + (now - performance.now()) * 0.1 : 0;
@@ -278,7 +340,7 @@ function onMsg(m: S2C) {
       for (const ev of m.ev) onEvent(ev);
       for (const id of m.rm) { actors.get(id)?.dispose(); actors.delete(id); }
       renderMe(); break; }
-    case 'inv': inv = m.items; equip = m.equip ?? {}; renderSlots(); if (!$('inv').hidden) renderInv(); break;
+    case 'inv': inv = m.items; equip = m.equip ?? {}; enc = m.enc ?? {}; renderSlots(); if (!$('inv').hidden) renderInv(); break;
     case 'chat': chat(m.ch, m.from, m.msg); if (m.ch === 'sys' && /쓰러뜨렸|레벨|배웠/.test(m.msg)) sysMsg(m.msg); break;
     case 'dialog': openDialog(m); break;
     case 'dead': $('death').hidden = false; break;

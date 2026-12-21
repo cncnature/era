@@ -117,7 +117,10 @@
    "d_boots",
    "d_neck",
    "d_ear",
-   "d_ring"
+   "d_ring",
+   "enchant_weapon",
+   "enchant_armor",
+   "pet_wolf"
   ]
  },
  {
@@ -178,7 +181,14 @@
    "s_ear",
    "s_ring",
    "minotaur_horn",
-   "dragon_scale"
+   "dragon_scale",
+   "enchant_weapon",
+   "enchant_armor",
+   "bless_weapon",
+   "bless_armor",
+   "pet_wolf",
+   "pet_skeleton",
+   "pet_dragon"
   ]
  }
 ]

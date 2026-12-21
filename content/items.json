@@ -1085,5 +1085,95 @@
   "stats": {
    "mDef": 55
   }
+ },
+ {
+  "id": "enchant_weapon",
+  "name": "무기 강화 주문서",
+  "kind": "scroll",
+  "icon": "🔶",
+  "price": 5000,
+  "stack": true,
+  "desc": "무기를 +1 강화. +3까지는 반드시 성공, 그 뒤로는 실패하면 +0이 된다.",
+  "enchant": "weapon"
+ },
+ {
+  "id": "enchant_armor",
+  "name": "방어구 강화 주문서",
+  "kind": "scroll",
+  "icon": "🔷",
+  "price": 3000,
+  "stack": true,
+  "desc": "방어구·장신구를 +1 강화. +3까지는 반드시 성공, 그 뒤로는 실패하면 +0이 된다.",
+  "enchant": "armor"
+ },
+ {
+  "id": "bless_weapon",
+  "name": "축복받은 무기 강화 주문서",
+  "kind": "scroll",
+  "icon": "🌟",
+  "price": 60000,
+  "stack": true,
+  "desc": "실패해도 강화 수치가 그대로 남는 무기 강화 주문서.",
+  "enchant": "weapon",
+  "blessed": true
+ },
+ {
+  "id": "bless_armor",
+  "name": "축복받은 방어구 강화 주문서",
+  "kind": "scroll",
+  "icon": "💫",
+  "price": 40000,
+  "stack": true,
+  "desc": "실패해도 강화 수치가 그대로 남는 방어구 강화 주문서.",
+  "enchant": "armor",
+  "blessed": true
+ },
+ {
+  "id": "pet_wolf",
+  "name": "늑대 피리",
+  "kind": "pet",
+  "icon": "🐺",
+  "price": 30000,
+  "stack": false,
+  "desc": "충직한 늑대를 부른다. 다시 쓰면 돌려보낸다. 주인 레벨에 맞춰 강해진다.",
+  "pet": {
+   "name": "늑대",
+   "model": "wolf",
+   "scale": 0.85,
+   "atk": 1.0,
+   "spd": 1.2
+  }
+ },
+ {
+  "id": "pet_skeleton",
+  "name": "해골 시종의 뼈피리",
+  "kind": "pet",
+  "icon": "💀",
+  "price": 120000,
+  "stack": false,
+  "desc": "칼을 든 해골 시종을 부른다. 늑대보다 세다.",
+  "pet": {
+   "name": "해골 시종",
+   "model": "skeleton",
+   "scale": 0.9,
+   "atk": 1.4,
+   "spd": 1.0
+  }
+ },
+ {
+  "id": "pet_dragon",
+  "name": "아기 흑룡의 알",
+  "kind": "pet",
+  "icon": "🥚",
+  "price": 2000000,
+  "stack": false,
+  "desc": "작은 흑룡이 깨어나 함께 싸운다. 가장 강한 동료.",
+  "pet": {
+   "name": "아기 흑룡",
+   "model": "dragon",
+   "scale": 0.22,
+   "atk": 2.2,
+   "spd": 1.1
+  }
  }
 ]

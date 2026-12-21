@@ -25,6 +25,8 @@ export class Db {
     return timingSafeEqual(h, r.hash) ? JSON.parse(r.data) : null;
   }
   saveChar(name: string, data: unknown) { this.d.prepare('UPDATE accounts SET data=? WHERE name=?').run(JSON.stringify(data), name); }
+  /** 접속하지 않은 캐릭터 데이터를 고친다(혈맹 추방 등) */
+  updateChar(name: string, fn: (d: any) => void) { const r = this.d.prepare('SELECT data FROM accounts WHERE name=?').get(name) as any; if (!r) return; const d = JSON.parse(r.data); fn(d); this.saveChar(name, d); }
   getWorld<T>(k: string): T | undefined { const r = this.d.prepare('SELECT v FROM world WHERE k=?').get(k) as any; return r ? JSON.parse(r.v) : undefined; }
   setWorld(k: string, v: unknown) { this.d.prepare('INSERT INTO world(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, JSON.stringify(v)); }
   close() { this.d.close(); }

@@ -31,8 +31,10 @@ export interface MonsterDef {
   skill?: { name: string; power: number; range: number; reuse: number; fx: string };
 }
 export interface ItemDef {
-  id: string; name: string; kind: 'currency' | 'potion' | 'etc' | 'weapon' | 'armor'; icon: string; price: number; stack: boolean; desc: string;
+  id: string; name: string; kind: 'currency' | 'potion' | 'etc' | 'weapon' | 'armor' | 'scroll' | 'pet'; icon: string; price: number; stack: boolean; desc: string;
   slot?: EquipSlot; grade?: string; stats?: Partial<Record<Stat, number>>;
+  enchant?: 'weapon' | 'armor'; blessed?: boolean;
+  pet?: { name: string; model: string; scale: number; atk: number; spd: number };
   use?: { hp?: number; mp?: number; cd: number };
 }
 export interface NpcDef {
@@ -71,6 +73,7 @@ export function buildContent(raw: RawContent): Content {
   }
   for (const m of raw.monsters) { need(raw.models[m.model], `몬스터 ${m.id} 모델 ${m.model}`); for (const d of m.drops) need(c.itemById.has(d.item), `몬스터 ${m.id} 드롭 ${d.item}`); }
   for (const it of raw.items) if (it.kind === 'weapon' || it.kind === 'armor') need(it.slot && (EQUIP_SLOTS as readonly string[]).includes(it.slot), `장비 ${it.id} 슬롯`);
+  for (const it of raw.items) if (it.pet) need(raw.models[it.pet.model], `펫 ${it.id} 모델`);
   for (const n of raw.npcs) {
     need(raw.models[n.model], `NPC ${n.id} 모델 ${n.model}`);
     for (const s of n.shop ?? []) need(c.itemById.has(s), `NPC ${n.id} 상점 ${s}`);

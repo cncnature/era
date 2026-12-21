@@ -81,6 +81,38 @@ describe('서버 통합', () => {
     c.ws.close();
   }, 40000);
 
+  it('강화·펫·PvP·파티·혈맹·거래', async () => {
+    const mk = async (n: string) => { const c = client(n); await c.until(() => c.ws.readyState === 1); c.send({ t: 'login', name: n, pass: 'pass1', create: true }); await c.until(() => c.me); return c; };
+    const ca = await mk('Aa'), cb = await mk('Bb'); const a = g.byName.get('aa')!, b = g.byName.get('bb')!;
+    const askYes = async (c: ReturnType<typeof client>) => { const q = await c.until(() => [...c.msgs].reverse().find((m) => m.t === 'ask' && !m.done)); q.done = true; c.send({ t: 'answer', id: q.id, yes: true }); };
+    // 강화: +3 까지는 반드시 성공
+    g.give(a, 'enchant_weapon', 3); const atk0 = g.stats(a).pAtk;
+    for (let i = 0; i < 3; i++) { const sl = a.c.inv.findIndex((x) => x?.id === 'enchant_weapon'); ca.send({ t: 'enchant', scroll: sl, eq: 'weapon' }); await ca.until(() => a.c.enc!.weapon === i + 1); }
+    expect(g.stats(a).pAtk).toBeGreaterThan(atk0);
+    // 펫 부르기·돌려보내기
+    g.give(a, 'pet_wolf', 1); const ps = a.c.inv.findIndex((x) => x?.id === 'pet_wolf');
+    ca.send({ t: 'use', slot: ps }); await ca.until(() => a.pet); expect(a.pet!.zone).toBe(a.zone);
+    // 파티
+    ca.send({ t: 'party', op: 'invite', id: b.id }); await askYes(cb); await ca.until(() => a.party && a.party === b.party);
+    // PvP: 파티원끼리는 안 됨, 둘 다 켜야 함
+    g.teleport(a, 'plains', 40, 40); g.teleport(b, 'plains', 41, 40); a.pvp = true; b.pvp = true;
+    expect(g.canPvp(a, b)).toMatch(/파티/); cb.send({ t: 'party', op: 'leave' }); await ca.until(() => !a.party);
+    expect(g.canPvp(a, b)).toBeNull(); const hp0 = b.hp + b.cp; ca.send({ t: 'attack', id: b.id }); await ca.until(() => b.hp + b.cp < hp0, 6000);
+    ca.send({ t: 'stop' }); a.pvp = false; expect(g.canPvp(b, a)).toMatch(/켜지/);
+    // 혈맹
+    ca.send({ t: 'clan', op: 'create', name: '하늘바람' }); await ca.until(() => a.c.clan === '하늘바람');
+    ca.send({ t: 'clan', op: 'invite', id: b.id }); await askYes(cb); await cb.until(() => b.c.clan === '하늘바람');
+    // 거래: a 의 +3 무기는 장착 중이라 벗고 올린다, b 는 아데나
+    ca.send({ t: 'unequip', slot: 'weapon' }); await ca.until(() => a.c.inv.some((x) => x?.id === 'n_sword' && x.e === 3));
+    ca.send({ t: 'trade', op: 'req', id: b.id }); await askYes(cb); await ca.until(() => a.trade);
+    ca.send({ t: 'trade', op: 'add', slot: a.c.inv.findIndex((x) => x?.id === 'n_sword' && x.e === 3) });
+    cb.send({ t: 'trade', op: 'adena', n: 5000 }); await new Promise((r) => setTimeout(r, 150));
+    const adA = a.c.adena; ca.send({ t: 'trade', op: 'ok' }); cb.send({ t: 'trade', op: 'ok' });
+    await cb.until(() => b.c.inv.some((x) => x?.id === 'n_sword' && x.e === 3));
+    expect(a.c.adena).toBe(adA + 5000); expect(a.trade).toBeNull();
+    ca.ws.close(); cb.ws.close(); await new Promise((r) => setTimeout(r, 200));
+  }, 40000);
+
   it('몬스터가 플레이어를 공격하고 죽으면 마을로 부활', async () => {
     const c = client('Victim'); await c.until(() => c.ws.readyState === 1);
     c.send({ t: 'login', name: 'Victim', pass: 'pass1', create: true }); await c.until(() => c.me);

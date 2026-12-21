@@ -2,6 +2,7 @@ import type { C2S } from '../shared/protocol';
 import type { Game } from './game';
 import { Player, Monster, Npc, Drop } from './entities';
 import { ADENA } from '../shared/constants';
+import * as social from './social';
 
 const num = (v: unknown, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : NaN; };
 const sys = (p: Player, msg: string) => p.send({ t: 'chat', ch: 'sys', from: '', msg });
@@ -9,6 +10,7 @@ const sys = (p: Player, msg: string) => p.send({ t: 'chat', ch: 'sys', from: '',
 export function handle(g: Game, p: Player, m: C2S) {
   if (m.t === 'ping') return p.send({ t: 'pong', c: Number(m.c) || 0 });
   if (m.t === 'respawn') return g.respawnPlayer(p);
+  if (m.t === 'answer') return social.answer(p, Number(m.id), !!m.yes);
   if (p.st === 'dead') return;
   const z = p.zone!;
   switch (m.t) {
@@ -21,6 +23,7 @@ export function handle(g: Game, p: Player, m: C2S) {
     case 'target': { const e = z.ents.get(Number(m.id)); p.tg = e && !(e instanceof Drop) ? e.id : 0; p.touch(); return; }
     case 'attack': {
       const e = z.ents.get(Number(m.id));
+      if (e instanceof Player) { const err = g.canPvp(p, e); if (err) return sys(p, err); p.tg = e.id; if (p.st === 'sit') p.st = 'idle'; if (!p.cast) p.pending = { type: 'attack', id: e.id }; p.touch(); return; }
       if (!(e instanceof Monster) || e.state === 'dead') return;
       if (z.def.safe) return sys(p, '마을 안에서는 싸울 수 없습니다.');
       p.tg = e.id; if (p.st === 'sit') p.st = 'idle'; if (!p.cast) { p.pending = { type: 'attack', id: e.id }; } p.touch(); return;
@@ -31,6 +34,7 @@ export function handle(g: Game, p: Player, m: C2S) {
       if (sk.self || sk.range === 0) { g.startSkill(p, id, p.id); return; }
       let t = z.ents.get(p.tg);
       if (sk.kind === 'heal' && !(t instanceof Player)) t = p;
+      if (sk.kind !== 'heal' && t instanceof Player) { const err = g.canPvp(p, t); if (err) return sys(p, err); p.pending = { type: 'skill', id: t.id, skill: id }; return; }
       if (sk.kind !== 'heal' && !(t instanceof Monster && t.state !== 'dead')) return sys(p, '대상을 먼저 선택하세요.');
       if (sk.kind !== 'heal' && z.def.safe) return sys(p, '마을 안에서는 싸울 수 없습니다.');
       if (t === p) { g.startSkill(p, id, p.id); return; }
@@ -64,12 +68,21 @@ export function handle(g: Game, p: Player, m: C2S) {
     }
     case 'use': return g.useItem(p, Math.floor(num(m.slot, 0, p.c.inv.length - 1)));
     case 'auto': return g.setAuto(p, !!m.on);
+    case 'enchant': return g.enchant(p, Math.floor(num(m.scroll, 0, p.c.inv.length - 1)), m.eq !== undefined ? { eq: String(m.eq) } : { inv: Math.floor(num(m.inv, 0, p.c.inv.length - 1)) });
+    case 'pvp': return g.setPvp(p, !!m.on);
+    case 'party': { const t = g.players.get(Number(m.id));
+      if (m.op === 'invite') return social.partyInvite(g, p, t); if (m.op === 'leave') return social.partyLeave(p); if (m.op === 'kick') return social.partyKick(g, p, Number(m.id)); return; }
+    case 'clan': { const t = g.players.get(Number(m.id));
+      if (m.op === 'create') return social.clanCreate(g, p, String(m.name ?? '')); if (m.op === 'invite') return social.clanInvite(g, p, t);
+      if (m.op === 'leave') return social.clanLeave(g, p); if (m.op === 'kick') return social.clanKick(g, p, String(m.name ?? '')); if (m.op === 'disband') return social.clanDisband(g, p); return; }
+    case 'trade': return social.tradeOp(g, p, m);
     case 'equip': return g.equip(p, Math.floor(num(m.slot, 0, p.c.inv.length - 1)));
     case 'unequip': return g.unequip(p, String(m.slot));
     case 'save': g.savePlayer(p); return sys(p, '저장했습니다.');
     case 'chat': {
       const msg = String(m.msg ?? '').slice(0, 120).trim(); if (!msg || g.now - p.lastChat < 700) return; p.lastChat = g.now;
       if (msg.startsWith('/') && process.env.CHEATS === '1') return cheat(g, p, msg);
+      if (social.routeChat(g, p, msg)) return;
       for (const q of g.players.values()) q.send({ t: 'chat', ch: 'all', from: p.c.name, msg });
       return;
     }

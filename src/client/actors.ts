@@ -45,7 +45,8 @@ export class Actor {
     if (e.k === 'd') this.tag.innerHTML = `<span class="it">${e.name}${e.n && e.n > 1 ? ' ×' + e.n.toLocaleString() : ''}</span>`;
     else if (e.k === 'n') this.tag.innerHTML = `<small>${e.title ?? ''}</small><br>${e.name}`;
     else if (e.k === 'm') this.tag.innerHTML = `${e.name} <small>Lv.${e.lv}</small>${e.hp < 100 && e.st !== 'dead' ? `<i class="hb"><b style="width:${e.hp}%"></b></i>` : ''}`;
-    else this.tag.innerHTML = `${e.name}`;
+    else if (e.k === 'e') this.tag.innerHTML = `${e.name}<small style="display:block;font-size:9px;opacity:.7">${e.owner ?? ''}</small>`;
+    else { this.tag.innerHTML = `${e.clan ? `<span class="cl">🛡 ${e.clan}</span>` : ''}${e.name}`; this.tag.classList.toggle('pvp', !!e.pvp); }
   }
   async load(key: string) {
     const def = this.models[key]; if (!def) return; this.def = def; this.staticKind = def.static;
@@ -67,10 +68,11 @@ export class Actor {
   }
   /** 장착 무기가 바뀌면 손에 쥔 모형을 갈아 끼운다 */
   syncWeapon() {
-    if (!this.model || this.data.k !== 'p' || this.wpnShown === (this.data.wpn ?? '')) return;
-    this.wpnShown = this.data.wpn ?? ''; this.wpnObj?.removeFromParent(); this.wpnObj = undefined;
+    const key = (this.data.wpn ?? '') + '+' + (this.data.wpnE ?? 0);
+    if (!this.model || this.data.k !== 'p' || this.wpnShown === key) return;
+    this.wpnShown = key; this.wpnObj?.removeFromParent(); this.wpnObj = undefined;
     const it = this.data.wpn ? itemDefs.get(this.data.wpn) : undefined; if (!it) return;
-    const w = buildWeapon(/staff/.test(it.id) ? 'staff' : 'sword', it.grade ?? 'N');
+    const w = buildWeapon(/staff/.test(it.id) ? 'staff' : 'sword', it.grade ?? 'N', this.data.wpnE ?? 0);
     if (attachWeapon(this.model, w)) this.wpnObj = w;
   }
   makeDrop() {
@@ -108,7 +110,7 @@ export class Actor {
   flash(color: number) { this.flashT = this.now(); this.flashCol.set(color); }
   now() { return performance.now(); }
   push(e: WireEnt, t: number) {
-    const prevSt = this.data.st; const hpChanged = e.hp !== this.data.hp || e.st !== this.data.st;
+    const prevSt = this.data.st; const hpChanged = e.hp !== this.data.hp || e.st !== this.data.st || e.pvp !== this.data.pvp || e.clan !== this.data.clan;
     this.data = e; this.samples.push({ t, x: e.x, y: e.y, r: e.r }); if (this.samples.length > 20) this.samples.shift();
     if (hpChanged) this.updateTag();
     this.syncWeapon();

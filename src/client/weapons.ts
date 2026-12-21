@@ -12,8 +12,10 @@ const LOOK: Record<string, [number, number, number, number]> = {
 const LEN: Record<string, number> = { N: 0.72, D: 0.8, C: 0.86, B: 0.92, A: 1.0, S: 1.1 };
 
 /** 손에 쥐는 점이 원점, 칼끝·지팡이 머리가 +Y 쪽인 무기 모형(단위 m) */
-export function buildWeapon(kind: 'sword' | 'staff', grade = 'N'): THREE.Group {
-  const [blade, trim, glow, gi] = LOOK[grade] ?? LOOK.N; const g = new THREE.Group();
+export function buildWeapon(kind: 'sword' | 'staff', grade = 'N', ench = 0): THREE.Group {
+  let [blade, trim, glow, gi] = LOOK[grade] ?? LOOK.N; const g = new THREE.Group();
+  // 강화 +4 부터 빛이 나기 시작해 +16 에서 가장 밝다(+7 이상은 붉은 기운이 섞인다)
+  if (ench >= 4) { gi += (ench - 3) * 0.12; if (!glow) glow = 0x4a8aff; if (ench >= 7) glow = new THREE.Color(glow).lerp(new THREE.Color(0xff3a6a), Math.min(1, (ench - 6) / 8)).getHex(); }
   const metal = new THREE.MeshStandardMaterial({ color: blade, metalness: 0.95, roughness: 0.22, emissive: glow, emissiveIntensity: gi });
   const gold = new THREE.MeshStandardMaterial({ color: trim, metalness: 0.9, roughness: 0.3, emissive: glow, emissiveIntensity: gi * 0.4 });
   const leather = new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.85 });

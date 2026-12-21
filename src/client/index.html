@@ -26,7 +26,7 @@ canvas{display:block}
 #tools button:hover,.btn:hover{border-color:var(--gold)}
 #chat{left:12px;bottom:12px;width:400px;height:190px;display:flex;flex-direction:column}
 #log{flex:1;padding:5px 9px;font-size:12px;line-height:1.55;overflow-y:auto;scrollbar-width:thin}
-#log b{color:#fff}.c-sys{color:#ffd36a}.c-dmg{color:#ffb08a}.c-exp{color:#9ef08f}.c-party{color:#8fd2ff}.c-all{color:#e8e0d0}
+#log b{color:#fff}.c-sys{color:#ffd36a}.c-dmg{color:#ffb08a}.c-exp{color:#9ef08f}.c-party{color:#7ad8ff}.c-clan{color:#c8a0ff}.c-all{color:#e8e0d0}
 #chatin{margin:4px 6px 6px;background:#0c0a08;border:1px solid #3d3324;color:var(--ink);font:12px inherit;padding:4px 6px}
 #bar{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:3px;padding:5px 6px}
 .sl{width:44px;height:44px;border:1px solid #5a4a30;background:#0d0b08;position:relative;border-radius:2px;box-shadow:inset 0 0 6px #000;cursor:pointer}
@@ -58,6 +58,17 @@ canvas{display:block}
 .g-D{border-color:#5a8ad8!important}.g-C{border-color:#5ad87a!important}.g-B{border-color:#c85ad8!important}.g-A{border-color:#ff9a3a!important}.g-S{border-color:#ff4a4a!important;box-shadow:inset 0 0 6px #ff4a4a88}
 .gr{font:700 10px sans-serif;padding:0 4px;border-radius:3px;margin-right:4px;background:#333;color:#fff}.gr.D{background:#2a4a8a}.gr.C{background:#2a7a3a}.gr.B{background:#7a2a8a}.gr.A{background:#a8561a}.gr.S{background:#a01a1a}
 #dlg .row .ds{display:block;font-size:10px;color:#9a8a6a}
+#tg-act{display:flex;gap:3px;padding:0 8px 8px;flex-wrap:wrap}#tg-act .btn{font-size:11px;padding:2px 6px}
+#party{left:14px;top:150px;width:200px}#party .x{font-size:11px}#party-list{padding:6px 8px}.pm{margin-bottom:5px;font-size:12px}.pm .bar{height:7px;margin-top:2px}.pm .k{float:right;cursor:pointer;color:#a88}
+#ask{left:50%;top:38%;transform:translate(-50%,-50%);width:340px;z-index:40}#ask p{padding:12px 14px;margin:0;line-height:1.5}#ask .r,#trade .r{display:flex;gap:8px;justify-content:center;padding:0 0 12px}
+#clanw{left:230px;top:160px;width:320px}#clan-body{padding:10px 12px;font-size:13px}#clan-body input{width:150px;background:#0d0b08;border:1px solid #3d3324;color:#fff;padding:3px}#clan-body .m{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid #2a2418}#clan-body .on{color:#9ef08f}#clan-body .off{color:#776a50}
+#trade{left:50%;top:30%;transform:translate(-50%,-50%);width:460px}#trade .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 10px}#trade .sub{color:var(--gold);font-size:12px;border-bottom:1px solid #3d3324;margin-bottom:4px}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;min-height:90px;align-content:start}#trade .ad{margin-top:6px;font-size:12px}#trade .ad input{width:110px;background:#0d0b08;border:1px solid #3d3324;color:#ffd34a;padding:2px}
+#trade .hint{font-size:11px;color:#9a8a6a;padding:0 10px 8px}#trade i{font-style:normal;color:#7cff8a}
+#enchant-hint{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#2a1a08e0;border:1px solid #ffb040;color:#ffd890;padding:6px 14px;font-size:14px;z-index:30;pointer-events:none}
+.cell .en{position:absolute;left:1px;top:0;font:700 9px sans-serif;color:#ffd34a;text-shadow:0 0 2px #000}
+.nmtag.pvp{color:#ff7aff!important}.nmtag .cl{display:block;font-size:10px;color:#c8a0ff}.nmtag.e{color:#9ef08f;font-size:11px}
+#btn-pvp.on{background:linear-gradient(#8a1a6a,#3a0a2a);border-color:#ff7aff;color:#fff}
 #inv .ft{padding:0 8px 8px;font-size:12px;color:#c8b890}#inv .ft b{color:#ffd34a}
 #dlg{left:50%;top:50%;transform:translate(-50%,-50%);width:420px;max-height:70vh;overflow:auto}
 #dlg-text{padding:12px 14px;font-size:14px;line-height:1.6}#dlg-body{padding:0 10px 10px}
@@ -87,10 +98,11 @@ canvas{display:block}
       <div class="nm"><b id="st-name"></b><span id="st-cls"></span></div>
       <div class="bar" id="b-cp"><i></i><b></b></div><div class="bar" id="b-hp"><i></i><b></b></div><div class="bar" id="b-mp"><i></i><b></b></div>
       <div class="bar" id="b-xp"><i></i><b></b></div><div id="buffs"></div></div>
-    <div id="tg" class="win" hidden><div class="ttl">대상</div><div class="nm"><b id="tg-name"></b><span id="tg-lv"></span></div><div class="bar" id="b-tg" style="margin-bottom:8px"><i></i><b></b></div></div>
+    <div id="tg" class="win" hidden><div class="ttl">대상</div><div class="nm"><b id="tg-name"></b><span id="tg-lv"></span></div><div class="bar" id="b-tg" style="margin-bottom:8px"><i></i><b></b></div><div id="tg-act" hidden><button class="btn" data-a="party">파티 초대</button><button class="btn" data-a="trade">거래</button><button class="btn" data-a="clan">혈맹 초대</button><button class="btn" data-a="atk">공격</button></div></div>
+    <div id="party" class="win" hidden><div class="ttl">파티 <span class="x" id="party-x" title="파티 떠나기">떠나기</span></div><div id="party-list"></div></div>
     <div id="mmw" class="win"><canvas id="mm" width="176" height="176"></canvas></div>
     <div id="mapn"></div>
-    <div id="tools"><button id="btn-inv" title="가방 (I)">🎒 가방</button><button id="btn-snd" title="소리">🔊</button><button id="btn-cred" title="제작진·출처">ⓘ</button><button id="btn-auto" title="자동 사냥 (A)">⚔ 자동</button><button id="btn-save" title="저장">💾 저장</button><button id="btn-exit" title="저장하고 나가기">🚪 나가기</button></div>
+    <div id="tools"><button id="btn-inv" title="가방 (I)">🎒 가방</button><button id="btn-snd" title="소리">🔊</button><button id="btn-cred" title="제작진·출처">ⓘ</button><button id="btn-pvp" title="PvP 켜기·끄기 (P)">🩸 PvP</button><button id="btn-clan" title="혈맹 (C)">🛡 혈맹</button><button id="btn-auto" title="자동 사냥 (A)">⚔ 자동</button><button id="btn-save" title="저장">💾 저장</button><button id="btn-exit" title="저장하고 나가기">🚪 나가기</button></div>
     <div id="chat" class="win"><div class="ttl">대화</div><div id="log"></div><input id="chatin" maxlength="120" placeholder="Enter 로 대화"></div>
     <div id="help">땅 클릭: 이동 · 대상 클릭: 선택 → 다시 클릭: 공격/대화/줍기<br>F1~F12 · 1~9: 단축키 · Z 줍기 · X 앉기 · I 가방 · 오른쪽 드래그: 시점 · 휠: 확대</div>
     <div id="castbar" class="win" hidden><i></i><b></b></div>
@@ -98,6 +110,13 @@ canvas{display:block}
     <div id="adw" class="win">🪙 <b id="adena">0</b> 아데나</div>
     <div id="inv" class="win" hidden><div class="ttl">장비 · 가방 <span class="x" id="inv-x">✕</span></div><div id="eq"></div><div id="eq-st"></div><div id="inv-grid"></div><div class="ft">🪙 <b id="inv-adena">0</b> 아데나 · 더블클릭: 사용·장착 · 장비 칸 클릭: 벗기 · 상점에서 우클릭: 판매</div></div>
     <div id="dlg" class="win" hidden><div class="ttl"><span id="dlg-name"></span><span class="x" id="dlg-x">✕</span></div><div id="dlg-text"></div><div id="dlg-body"></div></div>
+    <div id="ask" class="win" hidden><div class="ttl">알림</div><p id="ask-t"></p><div class="r"><button class="btn" id="ask-y">수락</button><button class="btn" id="ask-n">거절</button></div></div>
+    <div id="clanw" class="win" hidden><div class="ttl">혈맹 <span class="x" id="clan-x">✕</span></div><div id="clan-body"></div></div>
+    <div id="trade" class="win" hidden><div class="ttl">거래 — <span id="tr-with"></span> <span class="x" id="tr-x">취소</span></div>
+      <div class="cols"><div><div class="sub">내가 주는 것 <i id="tr-myok"></i></div><div class="tgrid" id="tr-mine"></div><div class="ad">🪙 <input id="tr-ad" type="number" min="0" value="0"> 아데나</div></div>
+      <div><div class="sub">받는 것 <i id="tr-thok"></i></div><div class="tgrid" id="tr-theirs"></div><div class="ad">🪙 <b id="tr-thad">0</b> 아데나</div></div></div>
+      <div class="hint">가방(I)에서 물건을 <b>우클릭</b>하면 올립니다 · 올린 물건을 누르면 내립니다</div><div class="r"><button class="btn" id="tr-ok">확인</button></div></div>
+    <div id="enchant-hint" hidden>🔶 강화할 장비를 클릭하세요 (가방 또는 장비 칸) · Esc 취소</div>
     <div id="death" class="win" hidden><p>쓰러졌습니다.</p><button class="btn" id="respawn">마을에서 다시 시작</button></div>
     <div id="credits" class="win" hidden><div class="ttl">제작진 · 출처 <span class="x" id="credits-x">✕</span></div><pre id="credits-body"></pre></div>
     <div id="sys"></div>

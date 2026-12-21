@@ -17,17 +17,23 @@ export type C2S =
   | { t: 'unequip'; slot: string }                       // 장비 칸 → 가방
   | { t: 'save' }
   | { t: 'auto'; on: boolean }
+  | { t: 'enchant'; scroll: number; inv?: number; eq?: string }       // 주문서 칸 + 대상(가방 칸 또는 장비 칸)
+  | { t: 'pvp'; on: boolean }
+  | { t: 'party'; op: 'invite' | 'leave' | 'kick'; id?: number }
+  | { t: 'clan'; op: 'create' | 'invite' | 'leave' | 'kick' | 'disband'; id?: number; name?: string }
+  | { t: 'trade'; op: 'req' | 'add' | 'remove' | 'adena' | 'ok' | 'cancel'; id?: number; slot?: number; n?: number; idx?: number }
+  | { t: 'answer'; id: number; yes: boolean }
   | { t: 'chat'; msg: string }
   | { t: 'respawn' }
   | { t: 'ping'; c: number };
 
 /** 엔티티 종류: p 플레이어, m 몬스터, n NPC, d 떨어진 아이템 */
 export interface WireEnt {
-  id: number; k: 'p' | 'm' | 'n' | 'd';
+  id: number; k: 'p' | 'm' | 'n' | 'd' | 'e';     // e = 펫
   x: number; y: number; r: number;            // 위치(m), 바라보는 방향(rad)
   name: string; lv: number; hp: number;       // hp: 0~100 %
   model: string; st: Act; tg: number;
-  title?: string; wpn?: string; boss?: boolean; item?: string; n?: number; cls?: string; scale?: number; tint?: string; aggro?: boolean;
+  title?: string; wpn?: string; wpnE?: number; pvp?: boolean; clan?: string; owner?: string; boss?: boolean; item?: string; n?: number; cls?: string; scale?: number; tint?: string; aggro?: boolean;
 }
 export type Act = 'idle' | 'run' | 'atk' | 'cast' | 'dead' | 'sit';
 
@@ -36,7 +42,7 @@ export interface Me {
   hp: number; mp: number; cp: number; maxHp: number; maxMp: number; maxCp: number;
   pAtk: number; mAtk: number; pDef: number; mDef: number; atkSpd: number; castSpd: number; crit: number; speed: number;
   adena: number; target: number; cast?: { skill: string; end: number; total: number };
-  auto: boolean;
+  auto: boolean; pvp: boolean;
   cd: Record<string, number>; buffs: { name: string; left: number }[]; skills: string[];
 }
 
@@ -55,10 +61,15 @@ export type S2C =
   | { t: 'err'; msg: string }
   | { t: 'zone'; zone: ZoneInfo }
   | { t: 'snap'; tick: number; me: Me; add: WireEnt[]; rm: number[]; ev: Ev[] }
-  | { t: 'inv'; items: ({ id: string; n: number } | null)[]; equip: Record<string, string | null> }
+  | { t: 'inv'; items: (InvSlot | null)[]; equip: Record<string, string | null>; enc: Record<string, number> }
+  | { t: 'ask'; id: number; text: string }
+  | { t: 'party'; members: { id: number; name: string; lv: number; hp: number; mp: number; cls: string; leader: boolean }[] }
+  | { t: 'clan'; name: string | null; leader?: string; members?: { name: string; lv: number; on: boolean }[] }
+  | { t: 'trade'; open: boolean; with?: string; mine?: InvSlot[]; theirs?: InvSlot[]; myAdena?: number; theirAdena?: number; myOk?: boolean; theirOk?: boolean }
   | { t: 'chat'; ch: 'all' | 'sys' | 'party' | 'clan' | 'dmg' | 'exp'; from: string; msg: string }
   | { t: 'dialog'; npc: number; name: string; title: string; text: string; shop?: { item: string; price: number }[]; teleports?: { label: string; price: number }[] }
   | { t: 'dead' }
   | { t: 'pong'; c: number };
 
+export interface InvSlot { id: string; n: number; e?: number }
 export interface ZoneInfo { id: string; name: string }

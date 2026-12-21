@@ -1,3 +1,4 @@
+import * as social from './social';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, extname, sep } from 'node:path';
@@ -77,7 +78,7 @@ export function startNet(g: Game, o: NetOpts): { server: Server; close: () => vo
         logged = true; clearTimeout(killTimer);
         player = g.addPlayer(data); player.ws = ws;
         const z = player.zone!;
-        player.send({ t: 'welcome', id: player.id, me: g.me(player), zone: { id: z.def.id, name: z.def.name }, tick: g.tick }); player.send({ t: 'inv', items: player.c.inv, equip: player.c.equip ?? {} });
+        player.send({ t: 'welcome', id: player.id, me: g.me(player), zone: { id: z.def.id, name: z.def.name }, tick: g.tick }); g.sendInv(player); social.onJoin(g, player);
         for (const o2 of g.players.values()) if (o2 !== player) o2.send({ t: 'chat', ch: 'sys', from: '시스템', msg: `${name} 님이 접속했습니다.` });
         return;
       }
