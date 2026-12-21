@@ -1,39 +1,317 @@
 {
-  "king":      { "file": "king.glb", "scale": 1.8,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack1", "attack2", "attack3"], "cast": "cast_loop", "shoot": "cast", "spin": "spin", "hit": "hit", "die": "die", "sit": "sit_down", "sitIdle": "sit", "cheer": "cheer" } },
-  "sorceress": { "file": "sorceress.glb", "scale": 1.75,
-    "anims": { "idle": "idle_plain", "run": "run", "attack": ["punch1", "punch2"], "cast": "cast_loop", "shoot": "cast", "hit": "hit", "die": "die", "sit": "sit_down", "sitIdle": "sit", "cheer": "cheer" } },
-  "undead":    { "file": "undead.glb", "scale": 1.85,
-    "anims": { "idle": "zombie_idle", "run": "zombie_walk", "attack": ["attack1", "zombie_attack"], "cast": "cast_loop", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "npc_guard": { "file": "king.glb", "scale": 1.95, "tint": "#9aa4b8",
-    "anims": { "idle": "block", "run": "run", "attack": ["attack1"], "cast": "interact", "shoot": "interact", "hit": "hit", "die": "die" } },
-  "npc_gate":  { "file": "sorceress.glb", "scale": 1.75,
-    "anims": { "idle": "cast_loop", "run": "run", "attack": ["interact"], "cast": "cast_loop", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "npc_merchant": { "file": "t_lizard_robe.glb", "scale": 1.8,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack2"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "npc_guide": { "file": "king.glb", "scale": 1.8, "tint": "#d8c8a0",
-    "anims": { "idle": "idle_plain", "run": "run", "attack": ["interact"], "cast": "interact", "shoot": "interact", "hit": "hit", "die": "die", "cheer": "cheer" } },
-  "wolf":      { "file": "magic_wolf.glb", "scale": 1.2,
-    "anims": { "idle": "magic_wolf|Idle", "run": "magic_wolf|run", "attack": ["magic_wolf|claw attack"], "cast": "magic_wolf|flame thrower", "shoot": "magic_wolf|flame thrower", "hit": "magic_wolf|damage", "die": "magic_wolf|stunned" } },
-  "goblin":    { "file": "t_orc_shaman.glb", "scale": 1.35,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack1", "attack2"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "orc_raider": { "file": "t_orc_redsash.glb", "scale": 1.9,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack1", "attack2", "attack3"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "orc_brute": { "file": "orc_brute.glb", "scale": 2.1,
-    "anims": { "idle": "ANM_IDLE", "run": "ANM_RUN", "attack": ["ANM_ORC_LIGHT_ATTACK", "ANM_LIGHT_ATTACK_2", "ANM_ATTACK_CRIT"], "cast": "ANM_ORC_Roar", "shoot": "ANM_ORC_Roar", "hit": "ANM_DAMAGED", "die": "ANM_DEATH" } },
-  "orc_warrior": { "file": "orc_warrior.glb", "scale": 2.2, "hide": ["plane", "Plane"],
-    "anims": { "idle": "Armature|Orc_Ideal", "run": "Armature|Orc_Run", "attack": ["Armature|Orc_Punch"], "cast": "Armature|Orc_Punch", "shoot": "Armature|Orc_Punch", "hit": "Armature|Orc_Punch", "die": "Armature|Orc_Death" } },
-  "lizard":    { "file": "t_lizard_armored.glb", "scale": 1.9,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack1", "attack3"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "lizard_shaman": { "file": "t_lizard_robe.glb", "scale": 1.85,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack2"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "skeleton":  { "file": "skeleton.glb", "scale": 1.8,
-    "anims": { "idle": "rig|Idel", "run": "rig|Run", "attack": ["rig|Attack_1"], "cast": "rig|Attack_1", "shoot": "rig|Attack_1", "hit": "rig|Idel", "die": "rig|Dead" } },
-  "orc_champion": { "file": "t_orc_brute.glb", "scale": 2.3,
-    "anims": { "idle": "idle", "run": "run", "attack": ["attack1", "attack3", "attack2"], "cast": "cast", "shoot": "cast", "hit": "hit", "die": "die" } },
-  "spider":    { "file": "s_spider.glb", "scale": 1.1, "static": "crawl", "anims": {} },
-  "minotaur":  { "file": "s_minotaur.glb", "scale": 2.8, "static": "stomp", "anims": {} },
-  "orc_mohawk": { "file": "s_orc_mohawk.glb", "scale": 1.9, "static": "sway", "anims": {} },
-  "dragon":    { "file": "dragon.glb", "scale": 6.5,
-    "anims": { "idle": "Idle Stand", "run": "Walk", "attack": ["Fly"], "cast": "Fly", "shoot": "Fly", "hit": "Idle Stand", "die": "Idle Sit" } }
+ "king": {
+  "file": "king.glb",
+  "scale": 1.8,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack1",
+    "attack2",
+    "attack3"
+   ],
+   "cast": "cast_loop",
+   "shoot": "cast",
+   "spin": "spin",
+   "hit": "hit",
+   "die": "die",
+   "sit": "sit_down",
+   "sitIdle": "sit",
+   "cheer": "cheer"
+  }
+ },
+ "sorceress": {
+  "file": "sorceress.glb",
+  "scale": 1.75,
+  "anims": {
+   "idle": "idle_plain",
+   "run": "run",
+   "attack": [
+    "punch1",
+    "punch2"
+   ],
+   "cast": "cast_loop",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die",
+   "sit": "sit_down",
+   "sitIdle": "sit",
+   "cheer": "cheer"
+  }
+ },
+ "undead": {
+  "file": "undead.glb",
+  "scale": 1.85,
+  "anims": {
+   "idle": "zombie_idle",
+   "run": "zombie_walk",
+   "attack": [
+    "attack1",
+    "zombie_attack"
+   ],
+   "cast": "cast_loop",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "npc_guard": {
+  "file": "king.glb",
+  "scale": 1.95,
+  "tint": "#9aa4b8",
+  "anims": {
+   "idle": "block",
+   "run": "run",
+   "attack": [
+    "attack1"
+   ],
+   "cast": "interact",
+   "shoot": "interact",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "npc_gate": {
+  "file": "sorceress.glb",
+  "scale": 1.75,
+  "anims": {
+   "idle": "cast_loop",
+   "run": "run",
+   "attack": [
+    "interact"
+   ],
+   "cast": "cast_loop",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "npc_merchant": {
+  "file": "t_lizard_robe.glb",
+  "scale": 1.8,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack2"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "npc_guide": {
+  "file": "king.glb",
+  "scale": 1.8,
+  "tint": "#d8c8a0",
+  "anims": {
+   "idle": "idle_plain",
+   "run": "run",
+   "attack": [
+    "interact"
+   ],
+   "cast": "interact",
+   "shoot": "interact",
+   "hit": "hit",
+   "die": "die",
+   "cheer": "cheer"
+  }
+ },
+ "wolf": {
+  "file": "magic_wolf.glb",
+  "scale": 1.2,
+  "anims": {
+   "idle": "magic_wolf|Idle",
+   "run": "magic_wolf|run",
+   "attack": [
+    "magic_wolf|claw attack"
+   ],
+   "cast": "magic_wolf|flame thrower",
+   "shoot": "magic_wolf|flame thrower",
+   "hit": "magic_wolf|damage",
+   "die": "magic_wolf|stunned"
+  }
+ },
+ "goblin": {
+  "file": "t_orc_shaman.glb",
+  "scale": 1.35,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack1",
+    "attack2"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "orc_raider": {
+  "file": "t_orc_redsash.glb",
+  "scale": 1.9,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack1",
+    "attack2",
+    "attack3"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "orc_brute": {
+  "file": "orc_brute.glb",
+  "scale": 2.1,
+  "anims": {
+   "idle": "ANM_IDLE",
+   "run": "ANM_RUN",
+   "attack": [
+    "ANM_ORC_LIGHT_ATTACK",
+    "ANM_LIGHT_ATTACK_2",
+    "ANM_ATTACK_CRIT"
+   ],
+   "cast": "ANM_ORC_Roar",
+   "shoot": "ANM_ORC_Roar",
+   "hit": "ANM_DAMAGED",
+   "die": "ANM_DEATH"
+  }
+ },
+ "orc_warrior": {
+  "file": "orc_warrior.glb",
+  "scale": 2.2,
+  "hide": [
+   "plane",
+   "Plane"
+  ],
+  "anims": {
+   "idle": "Armature|Orc_Ideal",
+   "run": "Armature|Orc_Run",
+   "attack": [
+    "Armature|Orc_Punch"
+   ],
+   "cast": "Armature|Orc_Punch",
+   "shoot": "Armature|Orc_Punch",
+   "hit": "Armature|Orc_Punch",
+   "die": "Armature|Orc_Death"
+  }
+ },
+ "lizard": {
+  "file": "t_lizard_armored.glb",
+  "scale": 1.9,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack1",
+    "attack3"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "lizard_shaman": {
+  "file": "t_lizard_robe.glb",
+  "scale": 1.85,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack2"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "skeleton": {
+  "file": "skeleton.glb",
+  "scale": 1.8,
+  "anims": {
+   "idle": "rig|Idel",
+   "run": "rig|Run",
+   "attack": [
+    "rig|Attack_1"
+   ],
+   "cast": "rig|Attack_1",
+   "shoot": "rig|Attack_1",
+   "hit": "rig|Idel",
+   "die": "rig|Dead"
+  }
+ },
+ "orc_champion": {
+  "file": "t_orc_brute.glb",
+  "scale": 2.3,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack1",
+    "attack3",
+    "attack2"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  }
+ },
+ "spider": {
+  "file": "s_spider.glb",
+  "scale": 1.1,
+  "static": "crawl",
+  "anims": {}
+ },
+ "minotaur": {
+  "file": "s_minotaur.glb",
+  "scale": 2.8,
+  "static": "stomp",
+  "anims": {}
+ },
+ "orc_mohawk": {
+  "file": "s_orc_mohawk.glb",
+  "scale": 1.9,
+  "static": "sway",
+  "anims": {}
+ },
+ "dragon": {
+  "file": "dragon.glb",
+  "scale": 6.5,
+  "anims": {
+   "idle": "Idle Stand",
+   "run": "Walk",
+   "attack": [
+    "Fly"
+   ],
+   "cast": "Fly",
+   "shoot": "Fly",
+   "hit": "Idle Stand",
+   "die": "Idle Sit"
+  }
+ },
+ "npc_peddler": {
+  "file": "t_lizard_robe.glb",
+  "scale": 1.8,
+  "anims": {
+   "idle": "idle",
+   "run": "run",
+   "attack": [
+    "attack2"
+   ],
+   "cast": "cast",
+   "shoot": "cast",
+   "hit": "hit",
+   "die": "die"
+  },
+  "tint": "#9a7cff"
+ }
 }

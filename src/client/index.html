@@ -21,7 +21,7 @@ canvas{display:block}
 #tg .nm{padding:5px 9px 0;font-size:13px;display:flex;justify-content:space-between}#tg .nm span{font-size:11px;color:var(--gold)}
 #mmw{right:14px;top:12px;width:176px;height:176px;border-radius:50%;overflow:hidden;border:2px solid #8a7146;box-shadow:0 0 0 3px #1a150e,0 0 18px rgba(0,0,0,.7)}
 #mapn{position:absolute;right:14px;top:194px;width:180px;text-align:center;font-size:12px;color:var(--gold);text-shadow:0 0 3px #000}
-#tools{position:absolute;right:14px;top:214px;width:180px;display:flex;gap:4px;justify-content:center}
+#tools{position:absolute;right:14px;top:214px;width:180px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}#tools button{white-space:nowrap}#btn-auto.on{background:linear-gradient(#a8561a,#5a2a0a);border-color:#ffd34a;color:#fff;box-shadow:0 0 8px #ff9a3a}
 #tools button,.btn{background:linear-gradient(#3a2f20,#1a140c);border:1px solid var(--line);color:var(--ink);font:12px inherit;padding:3px 8px;border-radius:2px;cursor:pointer}
 #tools button:hover,.btn:hover{border-color:var(--gold)}
 #chat{left:12px;bottom:12px;width:400px;height:190px;display:flex;flex-direction:column}
@@ -50,6 +50,11 @@ canvas{display:block}
 #inv{right:200px;bottom:60px;width:300px}#inv-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:8px}
 .cell{aspect-ratio:1;background:#0d0b08;border:1px solid #3d3324;position:relative;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
 .cell b{position:absolute;right:1px;bottom:0;font-size:9px;color:#fff;text-shadow:0 0 2px #000}.cell:hover{border-color:var(--gold)}
+#inv{width:330px}#eq{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;padding:8px 8px 2px}#eq .cell{font-size:16px}#eq .cell i{position:absolute;left:1px;top:0;font:9px sans-serif;color:#776a50;font-style:normal}
+#eq-st{padding:2px 8px 4px;font-size:11px;color:#c8b890;display:flex;gap:8px;flex-wrap:wrap}#eq-st b{color:#fff}
+.g-D{border-color:#5a8ad8!important}.g-C{border-color:#5ad87a!important}.g-B{border-color:#c85ad8!important}.g-A{border-color:#ff9a3a!important}.g-S{border-color:#ff4a4a!important;box-shadow:inset 0 0 6px #ff4a4a88}
+.gr{font:700 10px sans-serif;padding:0 4px;border-radius:3px;margin-right:4px;background:#333;color:#fff}.gr.D{background:#2a4a8a}.gr.C{background:#2a7a3a}.gr.B{background:#7a2a8a}.gr.A{background:#a8561a}.gr.S{background:#a01a1a}
+#dlg .row .ds{display:block;font-size:10px;color:#9a8a6a}
 #inv .ft{padding:0 8px 8px;font-size:12px;color:#c8b890}#inv .ft b{color:#ffd34a}
 #dlg{left:50%;top:50%;transform:translate(-50%,-50%);width:420px;max-height:70vh;overflow:auto}
 #dlg-text{padding:12px 14px;font-size:14px;line-height:1.6}#dlg-body{padding:0 10px 10px}
@@ -82,13 +87,13 @@ canvas{display:block}
     <div id="tg" class="win" hidden><div class="ttl">대상</div><div class="nm"><b id="tg-name"></b><span id="tg-lv"></span></div><div class="bar" id="b-tg" style="margin-bottom:8px"><i></i><b></b></div></div>
     <div id="mmw" class="win"><canvas id="mm" width="176" height="176"></canvas></div>
     <div id="mapn"></div>
-    <div id="tools"><button id="btn-inv" title="가방 (I)">🎒 가방</button><button id="btn-snd" title="소리">🔊</button><button id="btn-cred" title="제작진·출처">ⓘ</button></div>
+    <div id="tools"><button id="btn-inv" title="가방 (I)">🎒 가방</button><button id="btn-snd" title="소리">🔊</button><button id="btn-cred" title="제작진·출처">ⓘ</button><button id="btn-auto" title="자동 사냥 (A)">⚔ 자동</button><button id="btn-save" title="저장">💾 저장</button><button id="btn-exit" title="저장하고 나가기">🚪 나가기</button></div>
     <div id="chat" class="win"><div class="ttl">대화</div><div id="log"></div><input id="chatin" maxlength="120" placeholder="Enter 로 대화"></div>
     <div id="help">땅 클릭: 이동 · 대상 클릭: 선택 → 다시 클릭: 공격/대화/줍기<br>F1~F12 · 1~9: 단축키 · Z 줍기 · X 앉기 · I 가방 · 오른쪽 드래그: 시점 · 휠: 확대</div>
     <div id="castbar" class="win" hidden><i></i><b></b></div>
     <div id="bar" class="win"></div>
     <div id="adw" class="win">🪙 <b id="adena">0</b> 아데나</div>
-    <div id="inv" class="win" hidden><div class="ttl">가방 <span class="x" id="inv-x">✕</span></div><div id="inv-grid"></div><div class="ft">🪙 <b id="inv-adena">0</b> 아데나 · 더블클릭: 사용 · 상점에서 우클릭: 판매</div></div>
+    <div id="inv" class="win" hidden><div class="ttl">장비 · 가방 <span class="x" id="inv-x">✕</span></div><div id="eq"></div><div id="eq-st"></div><div id="inv-grid"></div><div class="ft">🪙 <b id="inv-adena">0</b> 아데나 · 더블클릭: 사용·장착 · 장비 칸 클릭: 벗기 · 상점에서 우클릭: 판매</div></div>
     <div id="dlg" class="win" hidden><div class="ttl"><span id="dlg-name"></span><span class="x" id="dlg-x">✕</span></div><div id="dlg-text"></div><div id="dlg-body"></div></div>
     <div id="death" class="win" hidden><p>쓰러졌습니다.</p><button class="btn" id="respawn">마을에서 다시 시작</button></div>
     <div id="credits" class="win" hidden><div class="ttl">제작진 · 출처 <span class="x" id="credits-x">✕</span></div><pre id="credits-body"></pre></div>

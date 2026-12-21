@@ -2,6 +2,8 @@ import type { ZoneDef } from './mapgen';
 
 export type Stat = 'maxHp' | 'maxMp' | 'maxCp' | 'pAtk' | 'mAtk' | 'pDef' | 'mDef' | 'atkSpd' | 'castSpd' | 'crit' | 'speed' | 'acc' | 'eva';
 export type Stats = Record<Stat, number>;
+export const EQUIP_SLOTS = ['weapon', 'helm', 'chest', 'legs', 'gloves', 'boots', 'neck', 'ear', 'ring'] as const;
+export type EquipSlot = typeof EQUIP_SLOTS[number];
 
 export interface ClassDef {
   id: string; name: string; base: 'fighter' | 'mystic'; model: string; desc: string;
@@ -29,7 +31,8 @@ export interface MonsterDef {
   skill?: { name: string; power: number; range: number; reuse: number; fx: string };
 }
 export interface ItemDef {
-  id: string; name: string; kind: 'currency' | 'potion' | 'etc'; icon: string; price: number; stack: boolean; desc: string;
+  id: string; name: string; kind: 'currency' | 'potion' | 'etc' | 'weapon' | 'armor'; icon: string; price: number; stack: boolean; desc: string;
+  slot?: EquipSlot; grade?: string; stats?: Partial<Record<Stat, number>>;
   use?: { hp?: number; mp?: number; cd: number };
 }
 export interface NpcDef {
@@ -67,6 +70,7 @@ export function buildContent(raw: RawContent): Content {
     for (const n of k.next ?? []) need(c.classById.has(n.to), `직업 ${k.id} 전직 ${n.to}`);
   }
   for (const m of raw.monsters) { need(raw.models[m.model], `몬스터 ${m.id} 모델 ${m.model}`); for (const d of m.drops) need(c.itemById.has(d.item), `몬스터 ${m.id} 드롭 ${d.item}`); }
+  for (const it of raw.items) if (it.kind === 'weapon' || it.kind === 'armor') need(it.slot && (EQUIP_SLOTS as readonly string[]).includes(it.slot), `장비 ${it.id} 슬롯`);
   for (const n of raw.npcs) {
     need(raw.models[n.model], `NPC ${n.id} 모델 ${n.model}`);
     for (const s of n.shop ?? []) need(c.itemById.has(s), `NPC ${n.id} 상점 ${s}`);

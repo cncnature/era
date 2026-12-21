@@ -41,7 +41,8 @@ function setLight(def: ZoneDef) {
 }
 
 // ---------- 상태 ----------
-let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number } | null)[] = [];
+let ws: WebSocket | null = null, myId = 0, me: Me | null = null, world: World | null = null, inv: ({ id: string; n: number } | null)[] = [], equip: Record<string, string | null> = {};
+const EQ_LABEL: [string, string][] = [['weapon', '무기'], ['helm', '투구'], ['chest', '상의'], ['legs', '하의'], ['gloves', '장갑'], ['boots', '신발'], ['neck', '목'], ['ear', '귀'], ['ring', '반지']];
 const actors = new Map<number, Actor>(); const fx = new Effects(scene);
 let serverDt = 0; const INTERP = 110; let dialog: Extract<S2C, { t: 'dialog' }> | null = null;
 const send = (m: C2S) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
@@ -128,6 +129,7 @@ addEventListener('keydown', (e) => {
   if (k === 'i' || k === 'tab') { e.preventDefault(); $('inv').hidden = !$('inv').hidden; renderInv(); }
   if (k === 'x') send({ t: 'sit' }); if (k === 'z') send({ t: 'pickup', id: 0 }); if (k === 's') send({ t: 'stop' });
   if (k === 'f') useSlot(0);
+  if (k === 'a') send({ t: 'auto', on: !me.auto });
   if (k === 'q') cam.yaw += 0.25; if (k === 'e') cam.yaw -= 0.25;
 });
 
@@ -152,6 +154,7 @@ function renderMe() {
     $('tg-name').style.color = t.data.k === 'm' ? (t.data.lv > me.lv + 3 ? '#ff5a4a' : t.data.lv < me.lv - 5 ? '#9ab0c0' : '#ffd08a') : t.data.k === 'n' ? '#9ef08f' : '#8fd2ff';
     bar('b-tg', t.data.hp, 100, t.data.st === 'dead' ? '쓰러짐' : `${t.data.hp}%`); }
   // 시전 막대
+  $('btn-auto').classList.toggle('on', !!me.auto); $('btn-auto').textContent = me.auto ? '⚔ 자동 중' : '⚔ 자동';
   $('castbar').hidden = !me.cast;
   if (me.cast) { const sk = C.skills.get(me.cast.skill); (($('castbar').firstElementChild) as HTMLElement).style.width = `${100 * (1 - me.cast.end / me.cast.total)}%`; ($('castbar').lastElementChild as HTMLElement).textContent = sk?.name ?? ''; }
   // 재사용 대기
@@ -160,9 +163,13 @@ function renderMe() {
 }
 function renderInv() {
   $('inv-grid').innerHTML = inv.map((s, i) => { if (!s) return '<div class="cell"></div>'; const d = C.items.get(s.id)!;
-    return `<div class="cell" data-i="${i}" title="${esc(d.name)} — ${esc(d.desc)}"><span>${d.icon}</span>${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }).join('');
+    return `<div class="cell${d.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-i="${i}" title="${esc(d.name)} — ${esc(d.desc)}"><span>${d.icon}</span>${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`; }).join('');
+  $('eq').innerHTML = EQ_LABEL.map(([k, lb]) => { const id = equip[k]; const d = id ? C.items.get(id) : undefined;
+    return `<div class="cell${d?.grade && d.grade !== 'N' ? ' g-' + d.grade : ''}" data-eq="${k}" title="${d ? esc(d.name) + ' — ' + esc(d.desc) + ' (클릭: 벗기)' : lb}"><i>${lb}</i>${d ? d.icon : ''}</div>`; }).join('');
+  $('eq').querySelectorAll<HTMLElement>('.cell[data-eq]').forEach((el) => el.onclick = () => { if (equip[el.dataset.eq!]) send({ t: 'unequip', slot: el.dataset.eq! }); });
+  if (me) $('eq-st').innerHTML = `물공 <b>${me.pAtk}</b> 마공 <b>${me.mAtk}</b> 물방 <b>${me.pDef}</b> 마방 <b>${me.mDef}</b> HP <b>${me.maxHp}</b> MP <b>${me.maxMp}</b>`;
   $('inv-grid').querySelectorAll<HTMLElement>('.cell[data-i]').forEach((el) => {
-    el.ondblclick = () => send({ t: 'use', slot: +el.dataset.i! });
+    el.ondblclick = () => { const s = inv[+el.dataset.i!]; send(s && C.items.get(s.id)?.slot ? { t: 'equip', slot: +el.dataset.i! } : { t: 'use', slot: +el.dataset.i! }); };
     el.oncontextmenu = (e) => { e.preventDefault(); if (dialog?.shop) { const s = inv[+el.dataset.i!]; if (s) send({ t: 'sell', npc: dialog.npc, slot: +el.dataset.i!, n: s.n }); } };
   });
   $('inv-adena').textContent = (me?.adena ?? 0).toLocaleString();
@@ -170,7 +177,8 @@ function renderInv() {
 function openDialog(d: Extract<S2C, { t: 'dialog' }>) {
   dialog = d; $('dlg').hidden = false; $('dlg-name').textContent = `${d.name} — ${d.title}`; $('dlg-text').textContent = d.text;
   let h = '';
-  if (d.shop) h += `<div class="sub">상점 · 가방(I)의 물건을 우클릭하면 판매</div>` + d.shop.map((s) => { const it = C.items.get(s.item)!; return `<div class="row"><span>${it.icon} ${esc(it.name)}</span><span class="pr">${s.price.toLocaleString()} 아데나</span><button data-buy="${s.item}" data-n="1">1개</button><button data-buy="${s.item}" data-n="10">10개</button></div>`; }).join('');
+  if (d.shop) h += `<div class="sub">상점 · 가방(I)의 물건을 우클릭하면 판매</div>` + d.shop.map((s) => { const it = C.items.get(s.item)!; const gr = it.grade ? `<span class="gr ${it.grade}">${it.grade === 'N' ? '무' : it.grade}</span>` : '';
+    return `<div class="row" title="${esc(it.desc)}"><span>${gr}${it.icon} ${esc(it.name)}${it.stats ? `<span class="ds">${esc(it.desc.split(' · ').slice(1).join(' · '))}</span>` : ''}</span><span class="pr">${s.price.toLocaleString()} 아데나</span><button data-buy="${s.item}" data-n="1">1개</button>${it.stack ? `<button data-buy="${s.item}" data-n="10">10개</button>` : ''}</div>`; }).join('');
   if (d.teleports) h += `<div class="sub">순간이동</div>` + d.teleports.map((t, i) => `<div class="row"><span>🌀 ${esc(t.label)}</span><span class="pr">${t.price ? t.price.toLocaleString() + ' 아데나' : '무료'}</span><button data-tp="${i}">이동</button></div>`).join('');
   $('dlg-body').innerHTML = h;
   $('dlg-body').querySelectorAll<HTMLButtonElement>('button[data-buy]').forEach((b) => b.onclick = () => send({ t: 'buy', npc: d.npc, item: b.dataset.buy!, n: +b.dataset.n! }));
@@ -218,6 +226,9 @@ function bgm(zone: ZoneDef) {
   audio.bgm?.pause(); const a = new Audio(src); a.loop = true; a.volume = 0.35; a.onerror = () => { if (a.src.endsWith(fallback)) return; a.src = fallback; a.play().catch(() => {}); }; audio.bgm = a; if (audio.on) a.play().catch(() => {});
 }
 function sfx(name: string, vol = 0.5) { if (!audio.on) return; let a = audio.sfx.get(name); if (!a) { a = new Audio(`/assets/ai/audio/${name}.mp3`); audio.sfx.set(name, a); } const b = a.cloneNode() as HTMLAudioElement; b.volume = vol; b.play().catch(() => {}); }
+$('btn-auto').onclick = () => send({ t: 'auto', on: !me?.auto });
+$('btn-save').onclick = () => send({ t: 'save' });
+$('btn-exit').onclick = () => { if (!confirm('저장하고 나갈까요?')) return; send({ t: 'save' }); setTimeout(() => { ws?.close(); location.reload(); }, 300); };
 $('btn-snd').onclick = () => { audio.on = !audio.on; $('btn-snd').textContent = audio.on ? '🔊' : '🔈'; if (audio.on) audio.bgm?.play().catch(() => {}); else audio.bgm?.pause(); };
 
 // ---------- 네트워크 ----------
@@ -259,7 +270,7 @@ function onMsg(m: S2C) {
       for (const id of m.rm) { actors.get(id)?.dispose(); actors.delete(id); }
       for (const ev of m.ev) onEvent(ev);
       renderMe(); break; }
-    case 'inv': inv = m.items; renderSlots(); if (!$('inv').hidden) renderInv(); break;
+    case 'inv': inv = m.items; equip = m.equip ?? {}; renderSlots(); if (!$('inv').hidden) renderInv(); break;
     case 'chat': chat(m.ch, m.from, m.msg); if (m.ch === 'sys' && /쓰러뜨렸|레벨|배웠/.test(m.msg)) sysMsg(m.msg); break;
     case 'dialog': openDialog(m); break;
     case 'dead': $('death').hidden = false; break;

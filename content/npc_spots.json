@@ -1,9 +1,79 @@
 [
-  { "zone": "town", "npc": "merchant", "x": 28, "y": 28, "rot": 0.8 },
-  { "zone": "town", "npc": "gatekeeper", "x": 36.5, "y": 28, "rot": -0.8 },
-  { "zone": "town", "npc": "guide", "x": 32, "y": 39, "rot": 3.14 },
-  { "zone": "town", "npc": "guard", "x": 55, "y": 29.5, "rot": -1.57 },
-  { "zone": "town", "npc": "guard", "x": 55, "y": 34.5, "rot": -1.57 },
-  { "zone": "plains", "npc": "hermit", "x": 13, "y": 61, "rot": 1.2 },
-  { "zone": "ruins", "npc": "hermit", "x": 13, "y": 89, "rot": 1.2 }
+ {
+  "zone": "town",
+  "npc": "merchant",
+  "x": 28,
+  "y": 28,
+  "rot": 0.8
+ },
+ {
+  "zone": "town",
+  "npc": "gatekeeper",
+  "x": 36.5,
+  "y": 28,
+  "rot": -0.8
+ },
+ {
+  "zone": "town",
+  "npc": "guide",
+  "x": 32,
+  "y": 39,
+  "rot": 3.14
+ },
+ {
+  "zone": "town",
+  "npc": "guard",
+  "x": 55,
+  "y": 29.5,
+  "rot": -1.57
+ },
+ {
+  "zone": "town",
+  "npc": "guard",
+  "x": 55,
+  "y": 34.5,
+  "rot": -1.57
+ },
+ {
+  "zone": "plains",
+  "npc": "hermit",
+  "x": 13,
+  "y": 61,
+  "rot": 1.2
+ },
+ {
+  "zone": "ruins",
+  "npc": "hermit",
+  "x": 13,
+  "y": 89,
+  "rot": 1.2
+ },
+ {
+  "zone": "town",
+  "npc": "smith",
+  "x": 28,
+  "y": 36,
+  "rot": 0.8
+ },
+ {
+  "zone": "town",
+  "npc": "peddler",
+  "x": 8,
+  "y": 8,
+  "rot": 0.8
+ },
+ {
+  "zone": "plains",
+  "npc": "peddler",
+  "x": 118,
+  "y": 8,
+  "rot": -2.3
+ },
+ {
+  "zone": "ruins",
+  "npc": "peddler",
+  "x": 104,
+  "y": 104,
+  "rot": -2.3
+ }
 ]

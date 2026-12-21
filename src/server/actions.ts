@@ -14,7 +14,7 @@ export function handle(g: Game, p: Player, m: C2S) {
   switch (m.t) {
     case 'move': {
       const x = num(m.x, 0, z.def.w), y = num(m.y, 0, z.def.h); if (Number.isNaN(x) || Number.isNaN(y)) return;
-      if (p.cast) return; p.pending = null; if (p.st === 'sit') p.st = 'idle';
+      if (p.cast) return; p.pending = null; if (p.st === 'sit') p.st = 'idle'; if (p.auto) g.setAuto(p, false);
       if (g.setPath(p, x, y, 0.35)) { p.st = 'run'; p.touch(); }
       return;
     }
@@ -36,7 +36,7 @@ export function handle(g: Game, p: Player, m: C2S) {
       if (t === p) { g.startSkill(p, id, p.id); return; }
       p.pending = { type: 'skill', id: t!.id, skill: id }; return;
     }
-    case 'stop': p.path = []; p.pending = null; if (p.st === 'run') p.st = 'idle'; p.touch(); return;
+    case 'stop': if (p.auto) g.setAuto(p, false); p.path = []; p.pending = null; if (p.st === 'run') p.st = 'idle'; p.touch(); return;
     case 'sit': if (p.cast) return; p.path = []; p.pending = null; p.st = p.st === 'sit' ? 'idle' : 'sit'; p.touch(); return;
     case 'pickup': {
       const e = m.id ? z.ents.get(Number(m.id)) : g.autoLoot(p);
@@ -62,16 +62,11 @@ export function handle(g: Game, p: Player, m: C2S) {
       if (!g.take(p, ADENA, t.price)) return sys(p, '아데나가 부족합니다.');
       g.teleport(p, t.to, t.x, t.y); return;
     }
-    case 'use': {
-      const i = Math.floor(num(m.slot, 0, p.c.inv.length - 1)); const s = p.c.inv[i]; if (!s) return;
-      const it = g.c.itemById.get(s.id)!; if (!it.use) return;
-      if ((p.cd.get(it.id) ?? 0) > g.now) return sys(p, '아직 사용할 수 없습니다.');
-      p.cd.set(it.id, g.now + it.use.cd); const st = g.stats(p);
-      if (it.id === 'escape_scroll') { g.take(p, it.id, 1); const town = g.c.zones.find((zz) => zz.kind === 'town')!; g.teleport(p, town.id, town.spawn.x, town.spawn.y); return; }
-      if (it.use.hp) { p.hp = Math.min(st.maxHp, p.hp + it.use.hp); z.emit(p.x, p.y, { k: 'heal', t: p.id, v: it.use.hp }); }
-      if (it.use.mp) p.mp = Math.min(st.maxMp, p.mp + it.use.mp);
-      g.take(p, it.id, 1); p.touch(); return;
-    }
+    case 'use': return g.useItem(p, Math.floor(num(m.slot, 0, p.c.inv.length - 1)));
+    case 'auto': return g.setAuto(p, !!m.on);
+    case 'equip': return g.equip(p, Math.floor(num(m.slot, 0, p.c.inv.length - 1)));
+    case 'unequip': return g.unequip(p, String(m.slot));
+    case 'save': g.savePlayer(p); return sys(p, '저장했습니다.');
     case 'chat': {
       const msg = String(m.msg ?? '').slice(0, 120).trim(); if (!msg || g.now - p.lastChat < 700) return; p.lastChat = g.now;
       if (msg.startsWith('/') && process.env.CHEATS === '1') return cheat(g, p, msg);

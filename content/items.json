@@ -130,5 +130,960 @@
   "price": 20000,
   "stack": true,
   "desc": "흑룡을 쓰러뜨린 증표. 비싸게 팔린다."
+ },
+ {
+  "id": "n_sword",
+  "name": "견습생의 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "N",
+  "icon": "🗡",
+  "price": 300,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 공격 +8",
+  "stats": {
+   "pAtk": 8
+  }
+ },
+ {
+  "id": "n_staff",
+  "name": "수련생 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "N",
+  "icon": "🪄",
+  "price": 300,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 마법 공격 +10, 물리 공격 +4",
+  "stats": {
+   "mAtk": 10,
+   "pAtk": 4
+  }
+ },
+ {
+  "id": "n_helm",
+  "name": "가죽 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "N",
+  "icon": "🪖",
+  "price": 80,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +4",
+  "stats": {
+   "pDef": 4
+  }
+ },
+ {
+  "id": "n_chest",
+  "name": "가죽 셔츠",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "N",
+  "icon": "🛡",
+  "price": 200,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +12",
+  "stats": {
+   "pDef": 12
+  }
+ },
+ {
+  "id": "n_robe",
+  "name": "수련생 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "N",
+  "icon": "👘",
+  "price": 220,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +7, 최대 MP +20",
+  "stats": {
+   "pDef": 7,
+   "maxMp": 20
+  }
+ },
+ {
+  "id": "n_legs",
+  "name": "가죽 바지",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "N",
+  "icon": "👖",
+  "price": 140,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +7",
+  "stats": {
+   "pDef": 7
+  }
+ },
+ {
+  "id": "n_gloves",
+  "name": "가죽 장갑",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "N",
+  "icon": "🧤",
+  "price": 60,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +3",
+  "stats": {
+   "pDef": 3
+  }
+ },
+ {
+  "id": "n_boots",
+  "name": "가죽 장화",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "N",
+  "icon": "🥾",
+  "price": 60,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 물리 방어 +3",
+  "stats": {
+   "pDef": 3
+  }
+ },
+ {
+  "id": "n_neck",
+  "name": "낡은 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "N",
+  "icon": "📿",
+  "price": 120,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 마법 방어 +10",
+  "stats": {
+   "mDef": 10
+  }
+ },
+ {
+  "id": "n_ear",
+  "name": "낡은 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "N",
+  "icon": "💠",
+  "price": 90,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 마법 방어 +7",
+  "stats": {
+   "mDef": 7
+  }
+ },
+ {
+  "id": "n_ring",
+  "name": "낡은 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "N",
+  "icon": "💍",
+  "price": 70,
+  "stack": false,
+  "desc": "[무등급] 권장 Lv.1 · 마법 방어 +5",
+  "stats": {
+   "mDef": 5
+  }
+ },
+ {
+  "id": "d_sword",
+  "name": "강철 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "D",
+  "icon": "🗡",
+  "price": 7500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 공격 +22",
+  "stats": {
+   "pAtk": 22
+  }
+ },
+ {
+  "id": "d_staff",
+  "name": "견습 마법사 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "D",
+  "icon": "🪄",
+  "price": 7500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 마법 공격 +28, 물리 공격 +10, 최대 MP +20",
+  "stats": {
+   "mAtk": 28,
+   "pAtk": 10,
+   "maxMp": 20
+  }
+ },
+ {
+  "id": "d_helm",
+  "name": "강철 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "D",
+  "icon": "🪖",
+  "price": 2000,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +9",
+  "stats": {
+   "pDef": 9
+  }
+ },
+ {
+  "id": "d_chest",
+  "name": "강철 흉갑",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "D",
+  "icon": "🛡",
+  "price": 5000,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +28, 최대 HP +30",
+  "stats": {
+   "pDef": 28,
+   "maxHp": 30
+  }
+ },
+ {
+  "id": "d_robe",
+  "name": "견습 마법사 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "D",
+  "icon": "👘",
+  "price": 5500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +17, 최대 MP +50, 마법 공격 +5",
+  "stats": {
+   "pDef": 17,
+   "maxMp": 50,
+   "mAtk": 5
+  }
+ },
+ {
+  "id": "d_legs",
+  "name": "강철 각반",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "D",
+  "icon": "👖",
+  "price": 3500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +17",
+  "stats": {
+   "pDef": 17
+  }
+ },
+ {
+  "id": "d_gloves",
+  "name": "강철 건틀릿",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "D",
+  "icon": "🧤",
+  "price": 1500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +6",
+  "stats": {
+   "pDef": 6
+  }
+ },
+ {
+  "id": "d_boots",
+  "name": "강철 부츠",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "D",
+  "icon": "🥾",
+  "price": 1500,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 물리 방어 +6",
+  "stats": {
+   "pDef": 6
+  }
+ },
+ {
+  "id": "d_neck",
+  "name": "은 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "D",
+  "icon": "📿",
+  "price": 3000,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 마법 방어 +22",
+  "stats": {
+   "mDef": 22
+  }
+ },
+ {
+  "id": "d_ear",
+  "name": "은 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "D",
+  "icon": "💠",
+  "price": 2250,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 마법 방어 +16",
+  "stats": {
+   "mDef": 16
+  }
+ },
+ {
+  "id": "d_ring",
+  "name": "은 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "D",
+  "icon": "💍",
+  "price": 1750,
+  "stack": false,
+  "desc": "[D] 권장 Lv.10 · 마법 방어 +11",
+  "stats": {
+   "mDef": 11
+  }
+ },
+ {
+  "id": "c_sword",
+  "name": "은빛 서약의 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "C",
+  "icon": "🗡",
+  "price": 36000,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 공격 +45, 치명타 +1",
+  "stats": {
+   "pAtk": 45,
+   "crit": 1
+  }
+ },
+ {
+  "id": "c_staff",
+  "name": "달빛 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "C",
+  "icon": "🪄",
+  "price": 36000,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 마법 공격 +58, 물리 공격 +20, 최대 MP +40",
+  "stats": {
+   "mAtk": 58,
+   "pAtk": 20,
+   "maxMp": 40
+  }
+ },
+ {
+  "id": "c_helm",
+  "name": "은빛 기사단 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "C",
+  "icon": "🪖",
+  "price": 9600,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +16",
+  "stats": {
+   "pDef": 16
+  }
+ },
+ {
+  "id": "c_chest",
+  "name": "은빛 기사단 흉갑",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "C",
+  "icon": "🛡",
+  "price": 24000,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +50, 최대 HP +70",
+  "stats": {
+   "pDef": 50,
+   "maxHp": 70
+  }
+ },
+ {
+  "id": "c_robe",
+  "name": "달빛 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "C",
+  "icon": "👘",
+  "price": 26400,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +30, 최대 MP +100, 마법 공격 +12",
+  "stats": {
+   "pDef": 30,
+   "maxMp": 100,
+   "mAtk": 12
+  }
+ },
+ {
+  "id": "c_legs",
+  "name": "은빛 기사단 각반",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "C",
+  "icon": "👖",
+  "price": 16800,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +30",
+  "stats": {
+   "pDef": 30
+  }
+ },
+ {
+  "id": "c_gloves",
+  "name": "은빛 기사단 건틀릿",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "C",
+  "icon": "🧤",
+  "price": 7200,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +11",
+  "stats": {
+   "pDef": 11
+  }
+ },
+ {
+  "id": "c_boots",
+  "name": "은빛 기사단 부츠",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "C",
+  "icon": "🥾",
+  "price": 7200,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 물리 방어 +11",
+  "stats": {
+   "pDef": 11
+  }
+ },
+ {
+  "id": "c_neck",
+  "name": "월장석 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "C",
+  "icon": "📿",
+  "price": 14400,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 마법 방어 +38",
+  "stats": {
+   "mDef": 38
+  }
+ },
+ {
+  "id": "c_ear",
+  "name": "월장석 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "C",
+  "icon": "💠",
+  "price": 10800,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 마법 방어 +28",
+  "stats": {
+   "mDef": 28
+  }
+ },
+ {
+  "id": "c_ring",
+  "name": "월장석 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "C",
+  "icon": "💍",
+  "price": 8400,
+  "stack": false,
+  "desc": "[C] 권장 Lv.20 · 마법 방어 +19",
+  "stats": {
+   "mDef": 19
+  }
+ },
+ {
+  "id": "b_sword",
+  "name": "푸른 폭풍의 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "B",
+  "icon": "🗡",
+  "price": 135000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 공격 +75, 치명타 +2",
+  "stats": {
+   "pAtk": 75,
+   "crit": 2
+  }
+ },
+ {
+  "id": "b_staff",
+  "name": "별빛 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "B",
+  "icon": "🪄",
+  "price": 135000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 마법 공격 +95, 물리 공격 +32, 최대 MP +70",
+  "stats": {
+   "mAtk": 95,
+   "pAtk": 32,
+   "maxMp": 70
+  }
+ },
+ {
+  "id": "b_helm",
+  "name": "푸른 폭풍 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "B",
+  "icon": "🪖",
+  "price": 36000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +25",
+  "stats": {
+   "pDef": 25
+  }
+ },
+ {
+  "id": "b_chest",
+  "name": "푸른 폭풍 흉갑",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "B",
+  "icon": "🛡",
+  "price": 90000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +78, 최대 HP +120",
+  "stats": {
+   "pDef": 78,
+   "maxHp": 120
+  }
+ },
+ {
+  "id": "b_robe",
+  "name": "별빛 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "B",
+  "icon": "👘",
+  "price": 99000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +47, 최대 MP +160, 마법 공격 +20",
+  "stats": {
+   "pDef": 47,
+   "maxMp": 160,
+   "mAtk": 20
+  }
+ },
+ {
+  "id": "b_legs",
+  "name": "푸른 폭풍 각반",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "B",
+  "icon": "👖",
+  "price": 63000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +47",
+  "stats": {
+   "pDef": 47
+  }
+ },
+ {
+  "id": "b_gloves",
+  "name": "푸른 폭풍 건틀릿",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "B",
+  "icon": "🧤",
+  "price": 27000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +17",
+  "stats": {
+   "pDef": 17
+  }
+ },
+ {
+  "id": "b_boots",
+  "name": "푸른 폭풍 부츠",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "B",
+  "icon": "🥾",
+  "price": 27000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 물리 방어 +17",
+  "stats": {
+   "pDef": 17
+  }
+ },
+ {
+  "id": "b_neck",
+  "name": "사파이어 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "B",
+  "icon": "📿",
+  "price": 54000,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 마법 방어 +58",
+  "stats": {
+   "mDef": 58
+  }
+ },
+ {
+  "id": "b_ear",
+  "name": "사파이어 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "B",
+  "icon": "💠",
+  "price": 40500,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 마법 방어 +43",
+  "stats": {
+   "mDef": 43
+  }
+ },
+ {
+  "id": "b_ring",
+  "name": "사파이어 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "B",
+  "icon": "💍",
+  "price": 31500,
+  "stack": false,
+  "desc": "[B] 권장 Lv.30 · 마법 방어 +29",
+  "stats": {
+   "mDef": 29
+  }
+ },
+ {
+  "id": "a_sword",
+  "name": "화염 군주의 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "A",
+  "icon": "🗡",
+  "price": 450000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 공격 +110, 치명타 +3",
+  "stats": {
+   "pAtk": 110,
+   "crit": 3
+  }
+ },
+ {
+  "id": "a_staff",
+  "name": "심연 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "A",
+  "icon": "🪄",
+  "price": 450000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 마법 공격 +140, 물리 공격 +48, 최대 MP +110",
+  "stats": {
+   "mAtk": 140,
+   "pAtk": 48,
+   "maxMp": 110
+  }
+ },
+ {
+  "id": "a_helm",
+  "name": "화염 군주 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "A",
+  "icon": "🪖",
+  "price": 120000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +36",
+  "stats": {
+   "pDef": 36
+  }
+ },
+ {
+  "id": "a_chest",
+  "name": "화염 군주 흉갑",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "A",
+  "icon": "🛡",
+  "price": 300000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +110, 최대 HP +180",
+  "stats": {
+   "pDef": 110,
+   "maxHp": 180
+  }
+ },
+ {
+  "id": "a_robe",
+  "name": "심연 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "A",
+  "icon": "👘",
+  "price": 330000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +66, 최대 MP +240, 마법 공격 +30",
+  "stats": {
+   "pDef": 66,
+   "maxMp": 240,
+   "mAtk": 30
+  }
+ },
+ {
+  "id": "a_legs",
+  "name": "화염 군주 각반",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "A",
+  "icon": "👖",
+  "price": 210000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +66",
+  "stats": {
+   "pDef": 66
+  }
+ },
+ {
+  "id": "a_gloves",
+  "name": "화염 군주 건틀릿",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "A",
+  "icon": "🧤",
+  "price": 90000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +24",
+  "stats": {
+   "pDef": 24
+  }
+ },
+ {
+  "id": "a_boots",
+  "name": "화염 군주 부츠",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "A",
+  "icon": "🥾",
+  "price": 90000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 물리 방어 +24",
+  "stats": {
+   "pDef": 24
+  }
+ },
+ {
+  "id": "a_neck",
+  "name": "루비 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "A",
+  "icon": "📿",
+  "price": 180000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 마법 방어 +82",
+  "stats": {
+   "mDef": 82
+  }
+ },
+ {
+  "id": "a_ear",
+  "name": "루비 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "A",
+  "icon": "💠",
+  "price": 135000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 마법 방어 +60",
+  "stats": {
+   "mDef": 60
+  }
+ },
+ {
+  "id": "a_ring",
+  "name": "루비 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "A",
+  "icon": "💍",
+  "price": 105000,
+  "stack": false,
+  "desc": "[A] 권장 Lv.40 · 마법 방어 +41",
+  "stats": {
+   "mDef": 41
+  }
+ },
+ {
+  "id": "s_sword",
+  "name": "하늘수호자의 장검",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "S",
+  "icon": "🗡",
+  "price": 1350000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 공격 +160, 치명타 +5",
+  "stats": {
+   "pAtk": 160,
+   "crit": 5
+  }
+ },
+ {
+  "id": "s_staff",
+  "name": "태초의 지팡이",
+  "kind": "weapon",
+  "slot": "weapon",
+  "grade": "S",
+  "icon": "🪄",
+  "price": 1350000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 마법 공격 +200, 물리 공격 +70, 최대 MP +160",
+  "stats": {
+   "mAtk": 200,
+   "pAtk": 70,
+   "maxMp": 160
+  }
+ },
+ {
+  "id": "s_helm",
+  "name": "하늘수호자 투구",
+  "kind": "armor",
+  "slot": "helm",
+  "grade": "S",
+  "icon": "🪖",
+  "price": 360000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +50",
+  "stats": {
+   "pDef": 50
+  }
+ },
+ {
+  "id": "s_chest",
+  "name": "하늘수호자 흉갑",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "S",
+  "icon": "🛡",
+  "price": 900000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +150, 최대 HP +260",
+  "stats": {
+   "pDef": 150,
+   "maxHp": 260
+  }
+ },
+ {
+  "id": "s_robe",
+  "name": "태초의 로브",
+  "kind": "armor",
+  "slot": "chest",
+  "grade": "S",
+  "icon": "👘",
+  "price": 990000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +90, 최대 MP +340, 마법 공격 +45",
+  "stats": {
+   "pDef": 90,
+   "maxMp": 340,
+   "mAtk": 45
+  }
+ },
+ {
+  "id": "s_legs",
+  "name": "하늘수호자 각반",
+  "kind": "armor",
+  "slot": "legs",
+  "grade": "S",
+  "icon": "👖",
+  "price": 630000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +90",
+  "stats": {
+   "pDef": 90
+  }
+ },
+ {
+  "id": "s_gloves",
+  "name": "하늘수호자 건틀릿",
+  "kind": "armor",
+  "slot": "gloves",
+  "grade": "S",
+  "icon": "🧤",
+  "price": 270000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +33",
+  "stats": {
+   "pDef": 33
+  }
+ },
+ {
+  "id": "s_boots",
+  "name": "하늘수호자 부츠",
+  "kind": "armor",
+  "slot": "boots",
+  "grade": "S",
+  "icon": "🥾",
+  "price": 270000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 물리 방어 +33",
+  "stats": {
+   "pDef": 33
+  }
+ },
+ {
+  "id": "s_neck",
+  "name": "천공석 목걸이",
+  "kind": "armor",
+  "slot": "neck",
+  "grade": "S",
+  "icon": "📿",
+  "price": 540000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 마법 방어 +110",
+  "stats": {
+   "mDef": 110
+  }
+ },
+ {
+  "id": "s_ear",
+  "name": "천공석 귀걸이",
+  "kind": "armor",
+  "slot": "ear",
+  "grade": "S",
+  "icon": "💠",
+  "price": 405000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 마법 방어 +82",
+  "stats": {
+   "mDef": 82
+  }
+ },
+ {
+  "id": "s_ring",
+  "name": "천공석 반지",
+  "kind": "armor",
+  "slot": "ring",
+  "grade": "S",
+  "icon": "💍",
+  "price": 315000,
+  "stack": false,
+  "desc": "[S] 권장 Lv.50 · 마법 방어 +55",
+  "stats": {
+   "mDef": 55
+  }
  }
 ]

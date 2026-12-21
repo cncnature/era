@@ -1,17 +1,184 @@
 [
-  { "id": "merchant", "name": "브론", "title": "잡화상", "model": "npc_merchant",
-    "lines": ["물약은 넉넉히 챙겨 가게. 평원 오크들은 무리 지어 다니거든.", "주운 잡동사니는 내가 사 주지."],
-    "shop": ["hp_potion", "greater_hp_potion", "mp_potion", "escape_scroll"] },
-  { "id": "gatekeeper", "name": "셀린", "title": "게이트키퍼", "model": "npc_gate",
-    "lines": ["어디로 보내 드릴까요? 아데나만 내시면 순식간이에요."],
-    "teleports": [ { "to": "plains", "x": 10, "y": 64, "label": "바람의 평원 입구", "price": 0 },
-                   { "to": "plains", "x": 84, "y": 60, "label": "바람의 평원 오크 언덕", "price": 300 },
-                   { "to": "ruins", "x": 10, "y": 92, "label": "망자의 폐허 입구", "price": 800 } ] },
-  { "id": "guide", "name": "로웬", "title": "안내원", "model": "npc_guide",
-    "lines": ["처음이면 동쪽 문으로 나가 평원의 도적부터 상대하게.", "몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격이야.", "MP 가 바닥나면 X 키로 앉아서 쉬게. 회복이 세 배 빨라진다네.", "레벨 10 이 넘으면 평원 북동쪽 끝의 폐허로 가 보게. 해골 군주가 산다더군."] },
-  { "id": "guard", "name": "경비병", "title": "마을 경비대", "model": "npc_guard",
-    "lines": ["마을 안에서는 몬스터가 들어오지 못한다."] },
-  { "id": "hermit", "name": "늙은 은자", "title": "게이트키퍼", "model": "npc_gate",
-    "lines": ["돌아가고 싶으면 말하게. 공짜로 보내 주지."],
-    "teleports": [ { "to": "town", "x": 32, "y": 35, "label": "하늘바람 마을", "price": 0 } ] }
+ {
+  "id": "merchant",
+  "name": "브론",
+  "title": "잡화상",
+  "model": "npc_merchant",
+  "lines": [
+   "물약은 넉넉히 챙겨 가게. 평원 오크들은 무리 지어 다니거든.",
+   "주운 잡동사니는 내가 사 주지."
+  ],
+  "shop": [
+   "hp_potion",
+   "greater_hp_potion",
+   "mp_potion",
+   "escape_scroll"
+  ]
+ },
+ {
+  "id": "gatekeeper",
+  "name": "셀린",
+  "title": "게이트키퍼",
+  "model": "npc_gate",
+  "lines": [
+   "어디로 보내 드릴까요? 아데나만 내시면 순식간이에요."
+  ],
+  "teleports": [
+   {
+    "to": "plains",
+    "x": 10,
+    "y": 64,
+    "label": "바람의 평원 입구",
+    "price": 0
+   },
+   {
+    "to": "plains",
+    "x": 84,
+    "y": 60,
+    "label": "바람의 평원 오크 언덕",
+    "price": 300
+   },
+   {
+    "to": "ruins",
+    "x": 10,
+    "y": 92,
+    "label": "망자의 폐허 입구",
+    "price": 800
+   }
+  ]
+ },
+ {
+  "id": "guide",
+  "name": "로웬",
+  "title": "안내원",
+  "model": "npc_guide",
+  "lines": [
+   "처음이면 동쪽 문으로 나가 평원의 도적부터 상대하게.",
+   "몬스터를 한 번 누르면 선택, 한 번 더 누르면 공격이야.",
+   "MP 가 바닥나면 X 키로 앉아서 쉬게. 회복이 세 배 빨라진다네.",
+   "레벨 10 이 넘으면 평원 북동쪽 끝의 폐허로 가 보게. 해골 군주가 산다더군."
+  ]
+ },
+ {
+  "id": "guard",
+  "name": "경비병",
+  "title": "마을 경비대",
+  "model": "npc_guard",
+  "lines": [
+   "마을 안에서는 몬스터가 들어오지 못한다."
+  ]
+ },
+ {
+  "id": "hermit",
+  "name": "늙은 은자",
+  "title": "게이트키퍼",
+  "model": "npc_gate",
+  "lines": [
+   "돌아가고 싶으면 말하게. 공짜로 보내 주지."
+  ],
+  "teleports": [
+   {
+    "to": "town",
+    "x": 32,
+    "y": 35,
+    "label": "하늘바람 마을",
+    "price": 0
+   }
+  ]
+ },
+ {
+  "id": "smith",
+  "name": "피벨",
+  "title": "대장장이",
+  "model": "npc_guard",
+  "lines": [
+   "무등급이랑 D 그레이드 장비는 내가 다 갖췄지.",
+   "장비는 가방(I)에서 더블클릭하면 입을 수 있어."
+  ],
+  "shop": [
+   "n_sword",
+   "n_staff",
+   "n_helm",
+   "n_chest",
+   "n_robe",
+   "n_legs",
+   "n_gloves",
+   "n_boots",
+   "n_neck",
+   "n_ear",
+   "n_ring",
+   "d_sword",
+   "d_staff",
+   "d_helm",
+   "d_chest",
+   "d_robe",
+   "d_legs",
+   "d_gloves",
+   "d_boots",
+   "d_neck",
+   "d_ear",
+   "d_ring"
+  ]
+ },
+ {
+  "id": "peddler",
+  "name": "떠돌이 보부상 한씨",
+  "title": "비밀 보부상",
+  "model": "npc_peddler",
+  "lines": [
+   "쉿… 여기서 본 건 비밀일세. 대륙에서 구하기 힘든 물건은 다 있지.",
+   "C부터 S 그레이드까지, 아데나만 있으면 뭐든지."
+  ],
+  "shop": [
+   "greater_hp_potion",
+   "mp_potion",
+   "escape_scroll",
+   "c_sword",
+   "c_staff",
+   "c_helm",
+   "c_chest",
+   "c_robe",
+   "c_legs",
+   "c_gloves",
+   "c_boots",
+   "c_neck",
+   "c_ear",
+   "c_ring",
+   "b_sword",
+   "b_staff",
+   "b_helm",
+   "b_chest",
+   "b_robe",
+   "b_legs",
+   "b_gloves",
+   "b_boots",
+   "b_neck",
+   "b_ear",
+   "b_ring",
+   "a_sword",
+   "a_staff",
+   "a_helm",
+   "a_chest",
+   "a_robe",
+   "a_legs",
+   "a_gloves",
+   "a_boots",
+   "a_neck",
+   "a_ear",
+   "a_ring",
+   "s_sword",
+   "s_staff",
+   "s_helm",
+   "s_chest",
+   "s_robe",
+   "s_legs",
+   "s_gloves",
+   "s_boots",
+   "s_neck",
+   "s_ear",
+   "s_ring",
+   "minotaur_horn",
+   "dragon_scale"
+  ]
+ }
 ]

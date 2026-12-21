@@ -1,3 +1,4 @@
+import { EQUIP_SLOTS } from '../shared/content';
 import type { Content, MonsterDef, SkillDef, Stats, Stat } from '../shared/content';
 import type { Ev, Me, WireEnt, S2C } from '../shared/protocol';
 import { generateMap, canStand, moveWithCollision } from '../shared/mapgen';
@@ -12,6 +13,8 @@ export const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 5);
 const R = rng(Date.now() & 0xffffff);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const AGGRO_R = 7, LEASH = 22, PICK_R = 1.6, TALK_R = 3.2, DROP_LOCK = 15000, DROP_LIFE = 90000;
+
+const START_ADENA = Number(process.env.START_ADENA ?? 10_000_000);
 
 export class Game {
   zones = new Map<string, Zone>();
@@ -35,12 +38,22 @@ export class Game {
   newChar(name: string, cls: string): CharData {
     const k = this.c.classById.get(cls) ?? this.c.classes[0];
     const st = classStats(k, 1); const town = this.c.zones[0];
-    return { name, cls: k.id, lv: 1, exp: 0, hp: st.maxHp, mp: st.maxMp, cp: st.maxCp, zone: town.id, x: town.spawn.x, y: town.spawn.y, adena: 100,
-      inv: [{ id: 'hp_potion', n: 10 }, { id: 'escape_scroll', n: 1 }, ...Array(INV_SLOTS - 2).fill(null)] };
+    const c: CharData = { name, cls: k.id, lv: 1, exp: 0, hp: st.maxHp, mp: st.maxMp, cp: st.maxCp, zone: town.id, x: town.spawn.x, y: town.spawn.y, adena: START_ADENA,
+      inv: [{ id: 'hp_potion', n: 30 }, { id: 'mp_potion', n: 10 }, { id: 'escape_scroll', n: 3 }, ...Array(INV_SLOTS - 3).fill(null)] };
+    this.starterGear(c); return c;
+  }
+  /** 직업별 기본 무기·방어구를 입힌다 */
+  starterGear(c: CharData) {
+    const mystic = this.c.classById.get(c.cls)?.base === 'mystic';
+    const set = mystic ? ['n_staff', 'n_robe', 'n_legs', 'n_boots'] : ['n_sword', 'n_chest', 'n_legs', 'n_gloves', 'n_boots', 'n_helm'];
+    c.equip = Object.fromEntries(EQUIP_SLOTS.map((s) => [s, null]));
+    for (const id of set) { const it = this.c.itemById.get(id); if (it?.slot) c.equip[it.slot] = id; }
   }
   addPlayer(c: CharData): Player {
     if (!this.c.classById.has(c.cls)) c.cls = this.c.classes[0].id;
     while (c.inv.length < INV_SLOTS) c.inv.push(null);
+    if (!c.equip) { this.starterGear(c); c.adena = Math.max(c.adena, START_ADENA); }   // 예전 캐릭터: 기본 장비 + 시작 아데나
+    for (const s of EQUIP_SLOTS) if (c.equip![s] && !this.c.itemById.has(c.equip![s]!)) c.equip![s] = null;
     const p = new Player(c); const z = this.zones.get(c.zone) ?? this.zones.get(this.c.zones[0].id)!;
     const pos = nearestFree(z.map, c.x, c.y, PLAYER_RADIUS) ?? z.def.spawn; p.x = pos.x; p.y = pos.y;
     const st = this.stats(p); p.hp = Math.min(c.hp || st.maxHp, st.maxHp); p.mp = Math.min(c.mp, st.maxMp); p.cp = Math.min(c.cp, st.maxCp);
@@ -56,6 +69,7 @@ export class Game {
   // ---------- 능력치 ----------
   stats(p: Player): Stats {
     const s = classStats(this.c.classById.get(p.c.cls)!, p.c.lv);
+    for (const id of Object.values(p.c.equip ?? {})) { const st = id ? this.c.itemById.get(id)?.stats : undefined; if (st) for (const [k, v] of Object.entries(st) as [Stat, number][]) s[k] += v; }
     for (const b of p.buffs) if (b.until > this.now) s[b.stat] *= b.mul;
     return s;
   }
@@ -65,7 +79,7 @@ export class Game {
     return { id: p.id, name: p.c.name, cls: k.id, clsName: k.name, lv: p.c.lv, exp: p.c.exp, next: expToNext(p.c.lv),
       hp: Math.round(p.hp), mp: Math.round(p.mp), cp: Math.round(p.cp), maxHp: Math.round(s.maxHp), maxMp: Math.round(s.maxMp), maxCp: Math.round(s.maxCp),
       pAtk: Math.round(s.pAtk), mAtk: Math.round(s.mAtk), pDef: Math.round(s.pDef), mDef: Math.round(s.mDef), atkSpd: +s.atkSpd.toFixed(2), castSpd: +s.castSpd.toFixed(2),
-      crit: +s.crit.toFixed(1), speed: +s.speed.toFixed(1), adena: p.c.adena, target: p.tg,
+      crit: +s.crit.toFixed(1), speed: +s.speed.toFixed(1), adena: p.c.adena, target: p.tg, auto: !!p.auto,
       cast: p.cast ? { skill: p.cast.skill, end: p.cast.end - this.now, total: p.cast.total } : undefined,
       cd, buffs: p.buffs.filter((b) => b.until > this.now).map((b) => ({ name: b.name, left: b.until - this.now })),
       skills: k.skills.filter((id) => this.c.skillById.get(id)!.lv <= p.c.lv) };
@@ -75,10 +89,27 @@ export class Game {
   count(p: Player, id: string) { if (id === ADENA) return p.c.adena; return p.c.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
   give(p: Player, id: string, n: number): boolean {
     if (id === ADENA) { p.c.adena += n; p.invDirty = true; return true; }
+    if (this.c.itemById.get(id)?.stack === false) {              // 장비는 한 칸에 하나씩
+      if (p.c.inv.filter((s) => !s).length < n) return false;
+      for (let k = 0; k < n; k++) p.c.inv[p.c.inv.indexOf(null)] = { id, n: 1 };
+      p.invDirty = true; return true;
+    }
     const st = p.c.inv.find((s) => s && s.id === id && s.n + n <= 9999);
     if (st) st.n += n; else { const i = p.c.inv.indexOf(null); if (i < 0) return false; p.c.inv[i] = { id, n }; }
     p.invDirty = true; return true;
   }
+  equip(p: Player, i: number) {
+    const s = p.c.inv[i]; const it = s && this.c.itemById.get(s.id); if (!it?.slot) return;
+    const eq = p.c.equip!; const prev = eq[it.slot]; eq[it.slot] = it.id; p.c.inv[i] = prev ? { id: prev, n: 1 } : null;
+    this.clampVitals(p); p.invDirty = true; p.touch();
+    p.send({ t: 'chat', ch: 'sys', from: '', msg: `${it.name}을(를) 장착했습니다.` });
+  }
+  unequip(p: Player, slot: string) {
+    const eq = p.c.equip!; const id = eq[slot]; if (!id) return; const i = p.c.inv.indexOf(null);
+    if (i < 0) return p.send({ t: 'chat', ch: 'sys', from: '', msg: '가방이 가득 찼습니다.' });
+    eq[slot] = null; p.c.inv[i] = { id, n: 1 }; this.clampVitals(p); p.invDirty = true; p.touch();
+  }
+  clampVitals(p: Player) { const s = this.stats(p); p.hp = Math.min(p.hp, s.maxHp); p.mp = Math.min(p.mp, s.maxMp); p.cp = Math.min(p.cp, s.maxCp); }
   take(p: Player, id: string, n: number): boolean {
     if (this.count(p, id) < n) return false;
     if (id === ADENA) { p.c.adena -= n; p.invDirty = true; return true; }
@@ -137,6 +168,7 @@ export class Game {
     p.hp = Math.min(s.maxHp, p.hp + s.maxHp * (calm ? 0.012 : 0.003) * sit * dt);
     p.mp = Math.min(s.maxMp, p.mp + s.maxMp * (calm ? 0.015 : 0.004) * sit * dt);
     p.cp = Math.min(s.maxCp, p.cp + s.maxCp * 0.02 * dt);
+    if (p.auto && this.now >= p.auto.next) { p.auto.next = this.now + 250; this.autoHunt(p, s); }
     if (p.tick++ % 10 === 0) p.touch();
 
     // 시전 중
@@ -181,6 +213,7 @@ export class Game {
     }
   }
   teleport(p: Player, zoneId: string, x: number, y: number) {
+    if (p.auto) p.auto = null;
     const z = this.zones.get(zoneId)!; p.zone?.remove(p);
     const pos = nearestFree(z.map, x, y, PLAYER_RADIUS) ?? z.def.spawn; p.x = pos.x; p.y = pos.y;
     p.path = []; p.pending = null; p.cast = null; p.tg = 0; p.st = 'idle'; p.lastPortal = this.now; p.known.clear(); z.add(p); p.touch();
@@ -188,6 +221,56 @@ export class Game {
   }
 
   // ---------- 스킬 ----------
+  // ---------- 자동 사냥 ----------
+  setAuto(p: Player, on: boolean) {
+    const say = (msg: string) => p.send({ t: 'chat', ch: 'sys', from: '', msg });
+    if (on && p.zone!.def.safe) return say('마을 안에서는 자동 사냥을 쓸 수 없습니다.');
+    p.auto = on ? { x: p.x, y: p.y, next: 0 } : null; p.touch();
+    say(on ? '자동 사냥을 시작합니다. (반경 22m 안의 몬스터 · 물약 자동 사용 · 아이템 자동 줍기)' : '자동 사냥을 멈췄습니다.');
+  }
+  /** 사람이 하는 순서 그대로: 물약 → 회복·버프 → 줍기 → 대상 고르기 → 스킬·공격 */
+  autoHunt(p: Player, s: Stats) {
+    const z = p.zone!; if (z.def.safe) { p.auto = null; p.touch(); return; }
+    if (p.cast || p.st === 'sit') return;
+    const slotOf = (id: string) => p.c.inv.findIndex((x) => x && x.id === id);
+    if (p.hp < s.maxHp * 0.5) { for (const id of ['greater_hp_potion', 'hp_potion']) { const i = slotOf(id); if (i >= 0 && (p.cd.get(id) ?? 0) <= this.now) { this.useItem(p, i); break; } } }
+    if (p.mp < s.maxMp * 0.3) { const i = slotOf('mp_potion'); if (i >= 0 && (p.cd.get('mp_potion') ?? 0) <= this.now) this.useItem(p, i); }
+    const k = this.c.classById.get(p.c.cls)!;
+    const learned = k.skills.map((id) => this.c.skillById.get(id)!).filter((sk) => !this.canUseSkill(p, sk.id));
+    const heal = learned.find((sk) => sk.kind === 'heal');
+    if (heal && p.hp < s.maxHp * 0.6) { this.startSkill(p, heal.id, p.id); return; }
+    const buff = learned.find((sk) => sk.kind === 'buff' && sk.buff && !p.buffs.some((b) => b.name === sk.buff!.name));
+    if (buff) { this.startSkill(p, buff.id, p.id); return; }
+    if (p.pending?.type === 'pickup' || p.pending?.type === 'skill') return;
+    let cur = z.ents.get(p.tg);
+    const alive = (e: unknown): e is Monster => e instanceof Monster && e.state !== 'dead';
+    if (!alive(cur)) {
+      const loot = this.autoLoot(p); if (loot && dist(loot, p.auto!) < 26) { p.pending = { type: 'pickup', id: loot.id }; return; }
+      let best: Monster | null = null, bd = 1e9;
+      for (const e of z.query(p.x, p.y, 24)) {
+        if (!alive(e) || dist(e, p.auto!) > 22) continue;
+        const d = dist(e, p) - (e.tg === p.id ? 30 : 0) + (e.def.boss ? 15 : 0);   // 나를 노리는 놈 먼저, 보스는 뒤로
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (!best) { if (dist(p, p.auto!) > 4 && !p.path.length) this.setPath(p, p.auto!.x, p.auto!.y, 0.35); return; }
+      cur = best; p.tg = best.id; p.touch();
+    }
+    const m = cur as Monster;
+    const atk = learned.filter((sk) => (sk.kind === 'phys' || sk.kind === 'magic') && !sk.self).sort((a, b) => b.power - a.power)[0];
+    const mystic = k.base === 'mystic';
+    if (atk && (mystic || p.mp > s.maxMp * 0.25)) { p.pending = { type: 'skill', id: m.id, skill: atk.id }; return; }
+    if (p.pending?.type !== 'attack' || p.pending.id !== m.id) p.pending = { type: 'attack', id: m.id };
+  }
+  useItem(p: Player, i: number) {
+    const s = p.c.inv[i]; if (!s) return; const it = this.c.itemById.get(s.id)!; const z = p.zone!;
+    if (it.slot) return this.equip(p, i); if (!it.use) return;
+    if ((p.cd.get(it.id) ?? 0) > this.now) return p.send({ t: 'chat', ch: 'sys', from: '', msg: '아직 사용할 수 없습니다.' });
+    p.cd.set(it.id, this.now + it.use.cd); const st = this.stats(p);
+    if (it.id === 'escape_scroll') { this.take(p, it.id, 1); p.auto = null; const town = this.c.zones.find((zz) => zz.kind === 'town')!; this.teleport(p, town.id, town.spawn.x, town.spawn.y); return; }
+    if (it.use.hp) { p.hp = Math.min(st.maxHp, p.hp + it.use.hp); z.emit(p.x, p.y, { k: 'heal', t: p.id, v: it.use.hp }); }
+    if (it.use.mp) p.mp = Math.min(st.maxMp, p.mp + it.use.mp);
+    this.take(p, it.id, 1); p.touch();
+  }
   canUseSkill(p: Player, id: string): string | null {
     const k = this.c.classById.get(p.c.cls)!, sk = this.c.skillById.get(id);
     if (!sk || !k.skills.includes(id)) return '배우지 않은 스킬입니다.';
@@ -291,6 +374,7 @@ export class Game {
     if (p.hp <= 0) this.killPlayer(p, m);
   }
   killPlayer(p: Player, m: Monster) {
+    p.auto = null;
     p.hp = 0; p.st = 'dead'; p.path = []; p.pending = null; p.cast = null; p.tg = 0; p.touch();
     p.zone!.emit(p.x, p.y, { k: 'die', id: p.id });
     const lost = Math.min(p.c.exp, Math.round(expToNext(p.c.lv) * 0.03)); p.c.exp -= lost;
@@ -399,7 +483,7 @@ export class Game {
       const rm: number[] = []; for (const id of p.known.keys()) if (!seen.has(id)) { rm.push(id); p.known.delete(id); }
       const ev = z.events.filter((x) => Math.hypot(x.x - p.x, x.y - p.y) <= VIEW_R + 4).map((x) => x.ev as Ev);
       p.send({ t: 'snap', tick: this.tick, me: this.me(p), add, rm, ev });
-      if (p.invDirty) { p.invDirty = false; p.send({ t: 'inv', items: p.c.inv }); }
+      if (p.invDirty) { p.invDirty = false; p.send({ t: 'inv', items: p.c.inv, equip: p.c.equip ?? {} }); }
     }
   }
   broadcast(m: S2C) { for (const p of this.players.values()) p.send(m); }

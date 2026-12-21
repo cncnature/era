@@ -60,6 +60,27 @@ describe('서버 통합', () => {
     await new Promise((r) => setTimeout(r, 300));
   }, 20000);
 
+  it('시작 장비·1000만 아데나, 보부상 S급 구매·장착, 자동 사냥', async () => {
+    const c = client('Auto'); await c.until(() => c.ws.readyState === 1);
+    c.send({ t: 'login', name: 'Auto', pass: 'pass1', create: true, cls: 'human_fighter' }); await c.until(() => c.me);
+    const p = g.byName.get('auto')!;
+    expect(p.c.adena).toBe(10_000_000); expect(p.c.equip!.weapon).toBe('n_sword');
+    const town = g.zones.get('town')!; const ped = [...town.ents.values()].find((e: any) => e.def?.id === 'peddler')!;
+    g.teleport(p, 'town', ped.x + 1, ped.y); await new Promise((r) => setTimeout(r, 200));
+    const atk0 = g.stats(p).pAtk;
+    c.send({ t: 'buy', npc: ped.id, item: 's_sword', n: 1 }); await c.until(() => p.c.inv.some((s) => s?.id === 's_sword'));
+    c.send({ t: 'equip', slot: p.c.inv.findIndex((s) => s?.id === 's_sword') }); await c.until(() => p.c.equip!.weapon === 's_sword');
+    expect(g.stats(p).pAtk).toBe(atk0 - 8 + 160); expect(p.c.inv.some((s) => s?.id === 'n_sword')).toBe(true);
+    c.send({ t: 'auto', on: true }); await new Promise((r) => setTimeout(r, 200)); expect(p.auto).toBeNull();   // 마을에선 안 됨
+    const z = g.zones.get('plains')!; const wolf = z.monsters.find((m) => m.def.id === 'wolf' && m.state !== 'dead')!;
+    g.teleport(p, 'plains', wolf.x + 3, wolf.y); await new Promise((r) => setTimeout(r, 200));
+    const lv0 = p.c.lv, exp0 = p.c.exp;
+    c.send({ t: 'auto', on: true }); await c.until(() => p.auto && c.me?.auto);
+    await c.until(() => p.c.lv > lv0 || p.c.exp > exp0, 20000);   // 아무것도 누르지 않아도 사냥해서 경험치를 얻는다
+    c.send({ t: 'stop' }); await c.until(() => !p.auto);
+    c.ws.close();
+  }, 40000);
+
   it('몬스터가 플레이어를 공격하고 죽으면 마을로 부활', async () => {
     const c = client('Victim'); await c.until(() => c.ws.readyState === 1);
     c.send({ t: 'login', name: 'Victim', pass: 'pass1', create: true }); await c.until(() => c.me);

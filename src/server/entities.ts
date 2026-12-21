@@ -23,6 +23,7 @@ export interface CharData {
   name: string; cls: string; lv: number; exp: number; hp: number; mp: number; cp: number;
   zone: string; x: number; y: number; adena: number;
   inv: ({ id: string; n: number } | null)[];
+  equip?: Record<string, string | null>;
 }
 
 export type Pending =
@@ -46,6 +47,7 @@ export class Player extends Ent {
   known = new Map<number, number>();       // id → 보낸 ver
   dialogNpc = 0;
   invDirty = true;
+  auto: { x: number; y: number; next: number } | null = null;   // 자동 사냥: 시작 위치·다음 판단 시각
   tick = 0;
   constructor(public c: CharData) { super(); }
   send(m: S2C) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }

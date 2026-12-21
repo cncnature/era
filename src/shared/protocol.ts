@@ -13,6 +13,10 @@ export type C2S =
   | { t: 'sell'; npc: number; slot: number; n: number }
   | { t: 'teleport'; npc: number; idx: number }
   | { t: 'use'; slot: number }
+  | { t: 'equip'; slot: number }                         // 가방 칸 → 장착
+  | { t: 'unequip'; slot: string }                       // 장비 칸 → 가방
+  | { t: 'save' }
+  | { t: 'auto'; on: boolean }
   | { t: 'chat'; msg: string }
   | { t: 'respawn' }
   | { t: 'ping'; c: number };
@@ -32,6 +36,7 @@ export interface Me {
   hp: number; mp: number; cp: number; maxHp: number; maxMp: number; maxCp: number;
   pAtk: number; mAtk: number; pDef: number; mDef: number; atkSpd: number; castSpd: number; crit: number; speed: number;
   adena: number; target: number; cast?: { skill: string; end: number; total: number };
+  auto: boolean;
   cd: Record<string, number>; buffs: { name: string; left: number }[]; skills: string[];
 }
 
@@ -50,7 +55,7 @@ export type S2C =
   | { t: 'err'; msg: string }
   | { t: 'zone'; zone: ZoneInfo }
   | { t: 'snap'; tick: number; me: Me; add: WireEnt[]; rm: number[]; ev: Ev[] }
-  | { t: 'inv'; items: ({ id: string; n: number } | null)[] }
+  | { t: 'inv'; items: ({ id: string; n: number } | null)[]; equip: Record<string, string | null> }
   | { t: 'chat'; ch: 'all' | 'sys' | 'party' | 'clan' | 'dmg' | 'exp'; from: string; msg: string }
   | { t: 'dialog'; npc: number; name: string; title: string; text: string; shop?: { item: string; price: number }[]; teleports?: { label: string; price: number }[] }
   | { t: 'dead' }

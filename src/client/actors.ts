@@ -78,6 +78,8 @@ export class Actor {
     const name = list?.length ? list[Math.floor(Math.random() * list.length)] : kind === 'hit' ? a.hit : kind === 'spin' ? (a.spin ?? a.attack?.[0]) : kind === 'shoot' ? a.shoot : a.cast;
     const clip = name && this.clips.get(name); if (!clip) return;
     if (kind === 'hit' && this.now() < this.oneShotUntil) return;                 // 공격 중엔 피격 동작 생략
+    // 긴 연속 공격 동작은 다음 타격 전에 끝나도록 빨리 재생(안 그러면 앞부분만 반복돼 멈춘 것처럼 보임)
+    speed = Math.max(speed, clip.duration / (kind === 'attack' ? 0.7 : kind === 'spin' ? 1.4 : 99));
     const act = this.mixer.clipAction(clip); act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.setEffectiveTimeScale(speed);
     if (this.cur && this.cur !== act) act.crossFadeFrom(this.cur, 0.08, false); act.play(); this.cur = act; this.curName = name!;
     this.oneShotUntil = this.now() + (clip.duration / speed) * 1000 * (kind === 'hit' ? 0.7 : 0.92);
